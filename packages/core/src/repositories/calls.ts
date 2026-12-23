@@ -31,24 +31,37 @@ export async function createCall(input: CreateCallInput): Promise<CallRow> {
   return rows[0];
 }
 
-type FinishCallData = {
+export type FinishCallData = {
   outcome: CallOutcome;
   transcript: TranscriptEntry[];
-  summary: string | null;
   recordingKey: string | null;
 };
 
-export async function finishCall(callId: string, data: FinishCallData): Promise<void> {
+export async function finishCall(
+  agentId: string,
+  callId: string,
+  data: FinishCallData,
+): Promise<void> {
   await db
     .update(calls)
     .set({
       endedAt: new Date(),
       outcome: data.outcome,
       transcript: data.transcript,
-      summary: data.summary,
       recordingKey: data.recordingKey,
     })
-    .where(eq(calls.id, callId));
+    .where(and(eq(calls.agentId, agentId), eq(calls.id, callId)));
+}
+
+export async function saveCallSummary(
+  agentId: string,
+  callId: string,
+  summary: string,
+): Promise<void> {
+  await db
+    .update(calls)
+    .set({ summary })
+    .where(and(eq(calls.agentId, agentId), eq(calls.id, callId)));
 }
 
 export async function listCalls(agentId: string, limit = 50, offset = 0) {

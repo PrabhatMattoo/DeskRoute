@@ -9,7 +9,7 @@ import {
 import * as silero from "@livekit/agents-plugin-silero";
 import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
-import type { CallOutcome } from "@receptionist/shared";
+import type { CallOutcome, TranscriptEntry } from "@receptionist/shared";
 import { db } from "@receptionist/core/db/client.js";
 import { calls as callsTable } from "@receptionist/core/db/schema.js";
 import { upsertCaller } from "@receptionist/core/repositories/callers.js";
@@ -27,7 +27,7 @@ import { buildGreeting } from "./receptionist/greeting.js";
 import { ReceptionistAgent } from "./receptionist/agent.js";
 import { CallMetrics } from "./session/metrics.js";
 import { extractTranscript } from "./session/transcript.js";
-import { generateCallSummary } from "./session/summary.js";
+import { finalizeCall } from "./session/finalize-call.js";
 import { resolveAgent, type ResolvedAgent } from "./session/resolve-agent.js";
 
 // A failed stopEgress leaves the egress running and billing, so it retries.
@@ -157,6 +157,8 @@ export default defineAgent({
       agent: new ReceptionistAgent(deps),
       room: ctx.room,
       inputOptions,
+      // Left out, the LiveKit project's own setting decides, and could upload audio.
+      record: false,
     });
 
     // Registered before the greeting, so the first turn is measured too.
@@ -206,13 +208,9 @@ export default defineAgent({
     let callRecordingKey: string | null = null;
 
     session.on(voice.AgentSessionEventTypes.Close, async (ev: voice.CloseEvent) => {
+      const egressStopped = egressId ? stopEgressWithRetry(egressId) : Promise.resolve();
+      let transcript: TranscriptEntry[] = [];
       try {
-        if (egressId) {
-          // Awaited: this handler may be the last thing running before the
-          // process exits, and a dropped promise leaves the egress billing.
-          await stopEgressWithRetry(egressId);
-        }
-
         callMetrics.logSummary(callId, agent.id);
 
         // Test sessions skip DB finalization — no call row was created
@@ -221,12 +219,10 @@ export default defineAgent({
           return;
         }
 
-        const transcript = extractTranscript(session.history);
+        transcript = extractTranscript(session.history);
         const isAbandoned =
           ev.reason === voice.CloseReason.PARTICIPANT_DISCONNECTED &&
           transcript.length <= 1;
-
-        const summary = await generateCallSummary(transcript);
 
         let outcome: CallOutcome;
         if (ev.reason === voice.CloseReason.ERROR) outcome = "error";
@@ -235,10 +231,9 @@ export default defineAgent({
         else if (callState.wasEscalated) outcome = "escalated";
         else outcome = "answered";
 
-        await finishCall(callId, {
+        await finalizeCall(agent.id, callId, {
           outcome,
           transcript,
-          summary,
           recordingKey: callRecordingKey,
         });
 
@@ -252,15 +247,17 @@ export default defineAgent({
         // A null outcome and ended_at is indistinguishable from a call still
         // running, so the row is marked even when finalisation failed.
         if (!isTestSession) {
-          await finishCall(callId, {
+          await finishCall(agent.id, callId, {
             outcome: "error",
-            transcript: [],
-            summary: null,
+            transcript,
             recordingKey: callRecordingKey,
           }).catch((writeErr: unknown) =>
             console.error("[worker] could not mark call as errored:", callId, writeErr),
           );
         }
+      } finally {
+        // The process may exit after this handler, and an egress left running keeps billing.
+        await egressStopped;
       }
     });
 
