@@ -4,8 +4,6 @@ DeskRoute is an AI receptionist for appointment-based local businesses. A custom
 
 It is self-hosted and open source. You run it, you own the data, and one deployment can answer for one business or several. A salon with a single line is one agent; a shop running a sales line beside a support line is two. Nothing here assumes a company sits above you.
 
-**[ARCHITECTURE.md](ARCHITECTURE.md)** is the guided tour of the whole system: how a call flows through it, the shape of the database, the HTTP API, the design system behind the dashboard, the test suites, and the reasoning behind the rules.
-
 ## How it works
 
 Follow one call from the moment the phone rings.

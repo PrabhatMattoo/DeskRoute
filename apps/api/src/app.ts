@@ -24,7 +24,7 @@ export function isAllowedOrigin(origin: string, allowedOrigins: string[]): boole
 
 /**
  * Builds the API app without binding a port, so tests can drive it through
- * `app.request()` (PLAN.md 1.8.5).
+ * `app.request()`.
  */
 export function createApp({ allowedOrigins }: AppOptions) {
   const app = new Hono();

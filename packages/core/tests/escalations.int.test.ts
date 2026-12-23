@@ -97,7 +97,7 @@ describe("createEscalation", () => {
   });
 });
 
-describe("escalation before the call row exists (PLAN.md 1.7.3)", () => {
+describe("escalation before the call row exists", () => {
   /**
    * The agent is live before the `calls` row exists, and preemptive generation
    * starts work before the turn is confirmed, so the window is reachable.

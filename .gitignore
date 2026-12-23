@@ -7,9 +7,6 @@ node_modules/
 .env.*
 !.env.example
 
-# Local docs
-*.txt
-
 # Build output
 dist/
 build/
@@ -59,9 +56,7 @@ temp/
 .cache/
 *.local
 
-#Agent files
-PLAN.md
-.claude
-
-# Local seed data, not part of the product
-/seed.mjs
+# Working documents and agent files
+/docs/
+/CLAUDE.md
+/.claude/

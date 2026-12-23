@@ -139,7 +139,7 @@ export function buildSystemPrompt(deps: AgentDeps): string {
     : deps.callerPhone
       ? `Unrecognised caller, phone: ${deps.callerPhone}`
       : // Never render a missing number as "null" — and the model needs to know
-        // it cannot look this caller up (PLAN.md 1.8.1).
+        // it cannot look this caller up.
         "Caller ID withheld — there is no number for this caller.";
 
   // Everything above the Caller heading is identical across calls, so it forms a

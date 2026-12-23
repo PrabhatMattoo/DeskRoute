@@ -42,7 +42,7 @@ export type AgentDeps = {
   calendarExternalId: string | null;
   /**
    * The agent's whole knowledge base, inlined into the system prompt at call
-   * start. Replaces the searchKnowledge tool — see PLAN.md 1.5.
+   * start.
    */
   knowledge: KnowledgeEntry[];
   callState: CallState;
