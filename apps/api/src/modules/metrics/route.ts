@@ -7,7 +7,6 @@ import {
   countAbandonedCalls,
   countConfirmedBookings,
   countPendingEscalations,
-  getHoursAndZone,
 } from "@receptionist/core/repositories/metrics.js";
 import { metricsQuerySchema } from "../../schemas.js";
 import { query } from "../../validate.js";
@@ -16,10 +15,8 @@ export const metrics = new Hono<AppEnv>().get(
   "/",
   query(metricsQuerySchema),
   async (c) => {
-    const agentId = c.get("agentId");
-    const agent = await getHoursAndZone(agentId);
-    if (!agent) return c.json({ error: "Agent not found" }, 404);
-    const since = periodStart(c.req.valid("query").period, agent.timezone);
+    const { id: agentId, timezone, businessHours } = c.get("agent");
+    const since = periodStart(c.req.valid("query").period, timezone);
 
     const [
       totalCalls,
@@ -32,7 +29,7 @@ export const metrics = new Hono<AppEnv>().get(
       countConfirmedBookings(agentId, since),
       countPendingEscalations(agentId),
       countAbandonedCalls(agentId, since),
-      countAfterHoursCalls(agentId, since, agent.businessHours, agent.timezone),
+      countAfterHoursCalls(agentId, since, businessHours, timezone),
     ]);
 
     return c.json({

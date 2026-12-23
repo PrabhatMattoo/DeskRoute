@@ -1,15 +1,11 @@
 import { initializeLogger } from "@livekit/agents";
-import "dotenv/config";
 
-/**
- * Real credentials and real accounts. The check below is the guard: a surviving
- * placeholder means the suite is pointed at a fake and asserts nothing.
- */
+/** Real credentials and accounts. A surviving placeholder would mean the suite tests a fake. */
 initializeLogger({ pretty: false, level: "warn" });
 
 /** Placeholder values from `vitest.config.ts`. Their presence means a leak. */
 const PLACEHOLDERS: Record<string, string> = {
-  CLERK_SECRET_KEY: "sk_test_dummy",
+  BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
   LIVEKIT_API_KEY: "test-key",
   DATABASE_URL: "postgresql://deskroute:deskroute@localhost:5433/deskroute_test",
 };
@@ -26,12 +22,12 @@ if (leaked.length > 0) {
   );
 }
 
-const REQUIRED = ["DATABASE_URL", "CLERK_SECRET_KEY"] as const;
+const REQUIRED = ["DATABASE_URL", "BETTER_AUTH_SECRET"] as const;
 const missing = REQUIRED.filter((key) => !process.env[key]);
 
 if (missing.length > 0) {
   throw new Error(
     `[live] missing ${missing.join(", ")}. These tests need real credentials — ` +
-      `fill in apps/voice/.env before running \`pnpm -F backend test:live\`.`,
+      `fill in apps/voice/.env before running \`pnpm test:live\`.`,
   );
 }

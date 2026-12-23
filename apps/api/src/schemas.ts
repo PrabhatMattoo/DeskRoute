@@ -9,15 +9,7 @@ import {
   shortText,
 } from "@receptionist/shared";
 
-/**
- * Request bodies. The shapes they carry are declared once in
- * `@receptionist/shared`, where every package reads the same schema.
- */
-
-/**
- * Checked against what this Node build knows: `buildSystemPrompt` formats every
- * date with it, and an unknown zone throws inside `session.start()`.
- */
+/** An unknown zone would throw inside the call, where every date is formatted with it. */
 const ianaTimezone = shortText.refine(
   (tz) => {
     try {
@@ -27,7 +19,7 @@ const ianaTimezone = shortText.refine(
       return false;
     }
   },
-  { message: "Unknown timezone. Use an IANA name such as America/New_York." },
+  { message: "That timezone isn't known. Choose one from the list." },
 );
 
 export const serviceUpdateSchema = serviceDraftSchema.partial();
@@ -44,8 +36,6 @@ export const updateSettingsSchema = z.object({
       recordCalls: z.boolean().optional(),
     })
     .optional(),
-  /* The two things the Home checklist has to remember. Separate from `business`
-     because it is about the owner's progress, not the business itself. */
   setup: agentSetupSchema.partial().optional(),
   agent: agentProfileSchema.partial().optional(),
 });
@@ -53,31 +43,29 @@ export const updateSettingsSchema = z.object({
 /** What it takes to answer a phone. Services and description belong to the
  *  setup checklist, and are accepted here for an import that sends them. */
 export const onboardingCreateSchema = z.object({
-  name: shortText.min(1),
+  name: shortText.min(1, "Give the business a name."),
   industry: shortText,
   description: longText.default(""),
   services: z.array(serviceDraftSchema).max(100).default([]),
   timezone: ianaTimezone.default("UTC"),
   agentProfile: agentProfileSchema.optional(),
-  phoneNumber: shortText.min(1),
+  phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
 export const escalationResolveSchema = z.object({
-  answer: longText.min(1, "answer is required"),
+  answer: longText.min(1, "Write an answer first."),
 });
 
 export const phoneProvisionSchema = z.object({
-  phoneNumber: shortText.min(1, "phoneNumber is required"),
+  phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
 export const calendarSelectSchema = z.object({
-  calendarId: shortText.min(1, "calendarId is required"),
-  summary: shortText.min(1),
-  timeZone: shortText.optional(),
+  accountId: z.string().uuid(),
+  calendarId: shortText.min(1),
 });
 
-/* Query schemas. Each falls back to its default rather than rejecting, since the
-   repositories these feed already treat an unknown value as the default. */
+/* A query falls back to its default rather than refusing an unknown value. */
 
 export const metricsQuerySchema = z.object({
   period: z.enum(["today", "7d", "30d"]).catch("30d").default("30d"),

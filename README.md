@@ -55,7 +55,7 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 |---|---|
 | API server | Hono (Node.js, ESM), typed end to end with the Hono RPC client |
 | Database | Postgres 17 + Drizzle ORM |
-| Auth | Clerk |
+| Auth | Better Auth, in your own database |
 | Voice pipeline | LiveKit Agents SDK |
 | STT | AssemblyAI universal-3-5-pro (LiveKit Inference) |
 | LLM | LiveKit Inference by default; OpenRouter via `LLM_PROVIDER` |
@@ -76,9 +76,9 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 22.22+
 - A [LiveKit Cloud](https://cloud.livekit.io) project with a US phone number purchased and a SIP dispatch rule configured
-- A [Clerk](https://clerk.com) application with Google OAuth enabled
+- A Google OAuth client, to book into Google Calendar and to sign in with Google. [Setting one up](#google) takes about five minutes
 - A [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket, only if you want call recordings
 - An [OpenRouter](https://openrouter.ai) API key, only when `LLM_PROVIDER=openrouter`
 - [Docker](https://www.docker.com), for the development and test databases
@@ -104,7 +104,12 @@ DATABASE_URL=                  # postgresql://deskroute:deskroute@localhost:5432
 LIVEKIT_URL=                   # wss://your-project.livekit.cloud
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
-CLERK_SECRET_KEY=
+BETTER_AUTH_SECRET=            # openssl rand -base64 32
+BETTER_AUTH_URL=               # http://localhost:5173 in development
+
+# Google Calendar and Google sign-in. Set both, or neither.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 
 # Recording storage. Set all four, or none to run without recording.
 R2_ACCOUNT_ID=
@@ -117,9 +122,6 @@ R2_BUCKET_NAME=
 
 ```env
 PORT=8080
-CLERK_PUBLISHABLE_KEY=
-DASHBOARD_ORIGINS=             # comma-separated; defaults to http://localhost:5173
-                               # any localhost port is accepted when a localhost origin is listed
 ```
 
 **`apps/voice/.env`** adds:
@@ -132,14 +134,17 @@ OPENROUTER_API_KEY=            # required when LLM_PROVIDER=openrouter
 OPENROUTER_BASE_URL=           # https://openrouter.ai/api/v1
 ```
 
-**`packages/core/.env`** holds `DATABASE_URL` alone, for `drizzle-kit`.
+**`packages/core/.env`** holds `DATABASE_URL` alone, for `drizzle-kit`. The dashboard needs no settings of its own.
 
-**`apps/web/.env`**:
+### Google
 
-```env
-VITE_CLERK_PUBLISHABLE_KEY=
-VITE_API_URL=http://localhost:8080/api
-```
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com), and enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in it.
+2. Under [Google Auth Platform](https://console.cloud.google.com/auth/overview), fill in the app's name and your email, and choose **External**.
+3. Under **Audience**, press **Publish app**. An app left in Testing loses its access to your calendar after 7 days.
+4. Under **Clients**, create a **Web application** and add one authorized redirect URI: your `BETTER_AUTH_URL` followed by `/api/auth/callback/google`.
+5. Copy the client ID and the secret into both `.env` files. Google shows the secret only once.
+
+Google warns that it hasn't verified the app when you connect. It is your own app, so choose **Advanced** and continue.
 
 ### Database
 
@@ -161,9 +166,11 @@ pnpm dev:voice      # LiveKit worker — keep running alongside the API
 pnpm dev:web        # Admin dashboard → http://localhost:5173
 ```
 
+Open the dashboard and create your account. The first person to sign up owns the install, and sign-up closes behind them. If you lose the password, `pnpm reset-password` sets a new one.
+
 ## Versioning
 
-`major.minor.patch`, tracked in the root `package.json`. Currently **1.0.23**.
+`major.minor.patch`, tracked in the root `package.json`.
 
 ## License
 

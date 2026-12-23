@@ -1,5 +1,6 @@
 import { and, asc, eq, max } from "drizzle-orm";
 import type { Service, ServiceDraft } from "@receptionist/shared";
+import { ApiError } from "../api-error.js";
 import { db } from "../db/client.js";
 import { services } from "../db/schema.js";
 import { UNIQUE_VIOLATION, violates } from "../db/pg-error.js";
@@ -7,12 +8,8 @@ import { UNIQUE_VIOLATION, violates } from "../db/pg-error.js";
 export type ServiceRow = typeof services.$inferSelect;
 
 /** The agent names a service to book it, so two rows cannot answer to one name. */
-export class DuplicateServiceName extends Error {
-  constructor(readonly serviceName: string) {
-    super(`This business already offers a service called "${serviceName}".`);
-    this.name = "DuplicateServiceName";
-  }
-}
+const duplicateName = (serviceName: string) =>
+  new ApiError(409, `There's already a service called "${serviceName}".`);
 
 const NAME_CONSTRAINT = "services_agent_name_idx";
 
@@ -21,7 +18,7 @@ async function named<T>(serviceName: string, write: () => Promise<T>): Promise<T
     return await write();
   } catch (err) {
     if (violates(err, UNIQUE_VIOLATION, NAME_CONSTRAINT)) {
-      throw new DuplicateServiceName(serviceName);
+      throw duplicateName(serviceName);
     }
     throw err;
   }
@@ -120,7 +117,7 @@ export async function replaceServices(
   const seen = new Set<string>();
   for (const draft of drafts) {
     const key = draft.name.trim().toLowerCase();
-    if (seen.has(key)) throw new DuplicateServiceName(draft.name);
+    if (seen.has(key)) throw duplicateName(draft.name);
     seen.add(key);
   }
 

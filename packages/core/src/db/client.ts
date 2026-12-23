@@ -1,11 +1,9 @@
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "../env.js";
 
-/**
- * keepAlive plus a bounded idle timeout, never a short one: holding sockets
- * without TCP probes lets the network reap them and `pg` hands out a dead client.
- */
+/** Without TCP probes the network drops idle sockets, and `pg` hands out a dead client. */
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
   max: 10,
@@ -21,6 +19,11 @@ pool.on("error", (err) => {
 });
 
 export const db = drizzle(pool);
+
+/** Throws when the database cannot be reached. */
+export async function pingDatabase(): Promise<void> {
+  await db.execute(sql`SELECT 1`);
+}
 
 /** Pooled sockets are libuv handles, so without this the process ignores SIGINT. */
 export async function closeDb(): Promise<void> {

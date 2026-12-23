@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Search } from 'lucide-react'
 import type { EscalationStatus } from '@receptionist/shared'
@@ -70,7 +70,7 @@ function columns(zone: string | undefined): Column<EscalationItem>[] {
 }
 
 /** Every question a caller has asked that the agent could not answer. */
-export default function EscalationsPage() {
+export function EscalationsPage() {
   const zone = useAgentZone()
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')

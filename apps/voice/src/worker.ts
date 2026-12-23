@@ -8,18 +8,19 @@ import {
 } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
 import type { CallOutcome, TranscriptEntry } from "@receptionist/shared";
-import { db } from "@receptionist/core/db/client.js";
-import { calls as callsTable } from "@receptionist/core/db/schema.js";
 import { upsertCaller } from "@receptionist/core/repositories/callers.js";
-import { createCall, finishCall } from "@receptionist/core/repositories/calls.js";
+import {
+  createCall,
+  finishCall,
+  setCallCaller,
+} from "@receptionist/core/repositories/calls.js";
 import {
   recordingEnabled,
   startCallRecording,
   stopCallRecording,
 } from "@receptionist/core/providers/storage.js";
-import { getGoogleOAuthToken } from "@receptionist/core/providers/googleAuth.js";
+import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.js";
 import type { AgentDeps, CallState, SlotStore } from "./receptionist/deps.js";
 import { buildSessionConfig, buildKeyterms } from "./session/pipeline.js";
 import { resolveCallerPhone } from "./session/caller.js";
@@ -100,12 +101,7 @@ export default defineAgent({
       `[worker] resolved agent: ${agent.id}${isTestSession ? " (test session)" : ""}`,
     );
 
-    // Fire Google OAuth token fetch in background (no await — resolves while greeting plays).
-    //    Token is cached at module level with a 50-minute TTL so repeat calls skip the network.
-    const tokenPromise: Promise<string | null> =
-      agent.calendarExternalId && agent.clerkUserId
-        ? getGoogleOAuthToken(agent.clerkUserId)
-        : Promise.resolve(null);
+    const { calendarAccountId } = agent;
 
     // Generate callId locally — zero DB roundtrip needed
     const callId = crypto.randomUUID();
@@ -131,8 +127,10 @@ export default defineAgent({
       caller: null,
       callerPhone,
       callId,
-      getGoogleToken: () => tokenPromise,
-      calendarExternalId: agent.calendarExternalId ?? null,
+      // Asked for at each use, since a token can run out while the caller is still talking.
+      getGoogleToken: async () =>
+        calendarAccountId && getGoogleAccessToken(agent.ownerId, calendarAccountId),
+      calendarExternalId: calendarAccountId && agent.calendarExternalId,
       knowledge,
       callRowReady,
       callState,
@@ -314,12 +312,9 @@ export default defineAgent({
       deps.caller = caller;
       // No client row for an anonymous caller, so nothing to backfill.
       if (caller) {
-        db.update(callsTable)
-          .set({ callerId: caller.id })
-          .where(eq(callsTable.id, callId))
-          .catch((err: unknown) =>
-            console.error("[worker] callerId backfill failed:", err),
-          );
+        setCallCaller(agent.id, callId, caller.id).catch((err: unknown) =>
+          console.error("[worker] callerId backfill failed:", err),
+        );
       }
     }
 

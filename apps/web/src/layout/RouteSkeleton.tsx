@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageContainer } from './PageContainer'
 
-/** Suspense fallback for a lazy route. Matches the page shell so nothing jumps. */
+/** Shown while the first page loads. Matches the page shell so nothing jumps. */
 export function RouteSkeleton() {
   return (
     <PageContainer>

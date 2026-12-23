@@ -1,99 +1,55 @@
-import { useMemo, useState } from 'react'
-import { useUser } from '@clerk/react'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
+import { authClient } from '@/lib/auth-client'
+import { sessionQuery } from '@/lib/queries'
 import { Section, Row } from './SettingsList'
 import { SaveBar } from './SaveBar'
 
 export function AccountPanel() {
-  const { user } = useUser()
-  const email = user?.primaryEmailAddress?.emailAddress ?? ''
+  const qc = useQueryClient()
+  const { data: session } = useQuery(sessionQuery)
+  const saved = session?.user.name ?? ''
+  const [draft, setDraft] = useState<string | null>(null)
+  const name = draft ?? saved
 
-  const [firstName, setFirstName] = useState(user?.firstName ?? '')
-  const [lastName, setLastName] = useState(user?.lastName ?? '')
-  const [saving, setSaving] = useState(false)
-
-  const changes = useMemo(() => {
-    const out: string[] = []
-    if (firstName !== (user?.firstName ?? '')) out.push('first name')
-    if (lastName !== (user?.lastName ?? '')) out.push('last name')
-    return out
-  }, [firstName, lastName, user])
-
-  async function saveProfile() {
-    setSaving(true)
-    try {
-      await user?.update({ firstName, lastName })
-      toast.success('Profile saved')
-    } catch (err: unknown) {
-      const message =
-        (err as { errors?: { message?: string }[] })?.errors?.[0]?.message ||
-        'Could not save your profile. Try again.'
-      toast.error(message)
-    } finally {
-      setSaving(false)
-    }
-  }
+  const save = useMutation({
+    mutationFn: () => authClient.updateUser({ name: name.trim() }, { throw: true }),
+    onSuccess: async () => {
+      await qc.invalidateQueries(sessionQuery)
+      setDraft(null)
+      toast.success('Name saved')
+    },
+  })
 
   return (
     <div>
       <Section title="Profile">
-        <li className="flex items-center gap-3.5 p-4">
-          {user?.imageUrl && (
-            <img
-              src={user.imageUrl}
-              alt=""
-              className="size-10 rounded-full border border-border object-cover"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="font-medium text-foreground">
-              {user?.firstName} {user?.lastName}
-            </p>
-            <p className="truncate text-muted-foreground">{email}</p>
-          </div>
-        </li>
-        <Row
-          title="First name"
-          description="Shown in this dashboard only."
-          htmlFor="first-name"
-        >
+        <Row title="Name" description="Shown in this dashboard only." htmlFor="name">
           <Input
-            id="first-name"
+            id="name"
             className="w-field-md"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
+            value={name}
+            onChange={(e) => setDraft(e.target.value)}
           />
         </Row>
-        <Row
-          title="Last name"
-          description="Shown in this dashboard only."
-          htmlFor="last-name"
-        >
+        <Row title="Email" description="The address you sign in with." htmlFor="email">
           <Input
-            id="last-name"
-            className="w-field-md"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
+            id="email"
+            className="w-field-lg"
+            value={session?.user.email ?? ''}
+            readOnly
+            disabled
           />
-        </Row>
-        <Row
-          title="Email"
-          description="You sign in with Google, so your email is managed there."
-          htmlFor="email"
-        >
-          <Input id="email" className="w-field-lg" value={email} readOnly disabled />
         </Row>
       </Section>
 
       <SaveBar
-        changes={changes}
-        saving={saving}
-        onSave={saveProfile}
-        onDiscard={() => {
-          setFirstName(user?.firstName ?? '')
-          setLastName(user?.lastName ?? '')
-        }}
+        changes={name.trim() && name !== saved ? ['name'] : []}
+        saving={save.isPending}
+        onSave={() => save.mutate()}
+        onDiscard={() => setDraft(null)}
       />
     </div>
   )

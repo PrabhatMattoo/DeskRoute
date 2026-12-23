@@ -1,10 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../types.js";
-import {
-  getAgentById,
-  updateAgent,
-  listPhoneNumbers,
-} from "@receptionist/core/repositories/agents.js";
+import { updateAgent, listPhoneNumbers } from "@receptionist/core/repositories/agents.js";
 import { listServices } from "@receptionist/core/repositories/services.js";
 import { storageConfigured } from "@receptionist/core/providers/storage.js";
 import { updateSettingsSchema } from "../../schemas.js";
@@ -12,13 +8,11 @@ import { body } from "../../validate.js";
 
 export const settings = new Hono<AppEnv>()
   .get("/", async (c) => {
-    const agentId = c.get("agentId");
-    const [agent, services, numbers] = await Promise.all([
-      getAgentById(agentId),
-      listServices(agentId),
-      listPhoneNumbers(agentId),
+    const agent = c.get("agent");
+    const [services, numbers] = await Promise.all([
+      listServices(agent.id),
+      listPhoneNumbers(agent.id),
     ]);
-    if (!agent) return c.json({ error: "Agent not found" }, 404);
 
     return c.json({
       business: {
@@ -35,9 +29,7 @@ export const settings = new Hono<AppEnv>()
         recordCalls: agent.recordCalls,
         storageConfigured,
         phoneNumber: numbers[0]?.e164 ?? null,
-        calendarProvider: agent.calendarProvider ?? null,
-        calendarExternalId: agent.calendarExternalId ?? null,
-        calendarPayload: agent.calendarPayload ?? null,
+        calendarChosen: agent.calendarAccountId !== null,
       },
       agent: {
         name: agent.personaName,
@@ -84,6 +76,6 @@ export const settings = new Hono<AppEnv>()
       if (hoursSeen !== undefined) patch.hoursSeen = hoursSeen;
     }
 
-    await updateAgent(c.get("agentId"), patch);
+    await updateAgent(c.get("agent").id, patch);
     return c.json({ updated: true });
   });

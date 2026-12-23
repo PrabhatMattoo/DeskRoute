@@ -20,22 +20,20 @@ const agentFields = {
   recordCalls: agents.recordCalls,
   checklistDismissed: agents.checklistDismissed,
   hoursSeen: agents.hoursSeen,
-  clerkUserId: agents.clerkUserId,
-  calendarProvider: agents.calendarProvider,
+  ownerId: agents.ownerId,
+  calendarAccountId: agents.calendarAccountId,
   calendarExternalId: agents.calendarExternalId,
-  calendarPayload: agents.calendarPayload,
 } as const;
 
 /** The agent as the worker and the dashboard both read it. */
 export type AgentConfig = { [K in keyof typeof agentFields]: AgentRow[K] };
 
-export async function resolveAgentByClerkUserId(
-  clerkUserId: string,
-): Promise<AgentConfig | null> {
+export async function getAgentByOwner(ownerId: string): Promise<AgentConfig | null> {
   const rows = await db
     .select(agentFields)
     .from(agents)
-    .where(eq(agents.clerkUserId, clerkUserId))
+    .where(eq(agents.ownerId, ownerId))
+    .orderBy(agents.createdAt)
     .limit(1);
   return rows[0] ?? null;
 }
@@ -88,7 +86,7 @@ export async function createAgent(input: {
   businessName: string;
   industry: string;
   timezone: string;
-  clerkUserId: string;
+  ownerId: string;
   description?: string;
   personaName?: string;
   greeting?: string;
@@ -121,9 +119,8 @@ export async function updateAgent(
       | "checklistDismissed"
       | "hoursSeen"
       | "timezone"
-      | "calendarProvider"
+      | "calendarAccountId"
       | "calendarExternalId"
-      | "calendarPayload"
     >
   >,
 ): Promise<void> {

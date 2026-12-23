@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Service, ServiceDraft } from '@receptionist/shared'
@@ -14,7 +15,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { client } from '@/lib/client'
-import { keys, ensureOk, ApiError } from '@/lib/queries'
+import { keys } from '@/lib/queries'
 import { formatMinutes, UNIT } from '@/lib/formatters'
 import { emptyService } from '@/lib/service-defaults'
 import type { AppSettings } from '@/lib/api-types'
@@ -126,25 +127,25 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
         server.services
           .filter((s) => !surviving.has(s.id))
           .map((s) =>
-            client.admin.services[':id'].$delete({ param: { id: s.id } }).then(ensureOk),
+            parseResponse(client.admin.services[':id'].$delete({ param: { id: s.id } })),
           ),
       )
       await Promise.all([
-        client.admin.settings.$patch({ json: { business: form } }).then(ensureOk),
+        parseResponse(client.admin.settings.$patch({ json: { business: form } })),
         ...rows
           .filter((r) => {
             const before = r.id ? original.get(r.id) : undefined
             return before && serviceChanged(r, before)
           })
           .map(({ id, ...draft }) =>
-            client.admin.services[':id']
-              .$patch({ param: { id: id! }, json: draft })
-              .then(ensureOk),
+            parseResponse(
+              client.admin.services[':id'].$patch({ param: { id: id! }, json: draft }),
+            ),
           ),
         ...rows
           .filter((r) => !r.id && r.name.trim())
           .map(({ id: _id, ...draft }) =>
-            client.admin.services.$post({ json: draft }).then(ensureOk),
+            parseResponse(client.admin.services.$post({ json: draft })),
           ),
       ])
     },
@@ -152,11 +153,6 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
       expectReseed()
       await qc.invalidateQueries({ queryKey: keys.settings })
       toast.success('Business saved')
-    },
-    onError: (err) => {
-      const conflict = err instanceof ApiError && err.status === 409
-      const message = err instanceof ApiError ? err.info : undefined
-      toast.error(conflict && message ? message : 'Could not save. Try again.')
     },
   })
 

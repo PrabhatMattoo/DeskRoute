@@ -16,18 +16,16 @@ import {
   DEFAULT_BUSINESS_HOURS,
   DEFAULT_BOOKING_POLICY,
   type TranscriptEntry,
-  type CalendarProvider,
-  type CalendarPayload,
   type BusinessHours,
   type PhoneNumberProvider,
 } from "@receptionist/shared";
+import { account, user } from "./auth-schema.js";
+
 export type {
   Service,
   ServiceDraft,
   AgentProfile,
   TranscriptEntry,
-  CalendarProvider,
-  CalendarPayload,
   BusinessHours,
   BookingPolicy,
   AgentSetup,
@@ -79,11 +77,14 @@ export const agents = pgTable("agents", {
   checklistDismissed: boolean("checklist_dismissed").notNull().default(false),
   /** Hours are valid from creation, so this cannot tick itself off from the data. */
   hoursSeen: boolean("hours_seen").notNull().default(false),
-  clerkUserId: text("clerk_user_id").unique(),
-  /** Generic, so a vendor name never sits in a column. */
-  calendarProvider: text("calendar_provider").$type<CalendarProvider>(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => user.id),
+  /** The linked Google account that holds the calendar bookings go into. */
+  calendarAccountId: uuid("calendar_account_id").references(() => account.id, {
+    onDelete: "set null",
+  }),
   calendarExternalId: text("calendar_external_id"),
-  calendarPayload: jsonb("calendar_payload").$type<CalendarPayload>(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -256,7 +257,7 @@ export const appointments = pgTable(
     blockStart: timestamp("block_start", { withTimezone: true }),
     blockEnd: timestamp("block_end", { withTimezone: true }),
     status: appointmentStatusEnum("status").notNull(),
-    /** The event's id in whichever provider `agents.calendar_provider` names. */
+    /** The event's id in Google Calendar. */
     externalEventId: text("external_event_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

@@ -27,10 +27,9 @@ export function makeAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConf
     recordCalls: true,
     checklistDismissed: DEFAULT_AGENT_SETUP.checklistDismissed,
     hoursSeen: DEFAULT_AGENT_SETUP.hoursSeen,
-    clerkUserId: "user_test",
-    calendarProvider: null,
+    ownerId: "44444444-4444-4444-4444-444444444444",
+    calendarAccountId: null,
     calendarExternalId: null,
-    calendarPayload: null,
     ...overrides,
   };
 }

@@ -1,3 +1,7 @@
+import { sql } from "drizzle-orm";
+import { symmetricEncrypt } from "better-auth/crypto";
+import { CALENDAR_SCOPES, type AgentProfile, type Service } from "@receptionist/shared";
+import { account, user } from "../src/db/auth-schema.js";
 import { db } from "../src/db/client.js";
 import {
   agents,
@@ -8,12 +12,12 @@ import {
   services,
   phoneNumbers,
 } from "../src/db/schema.js";
-import type { AgentProfile, Service } from "@receptionist/shared";
+import { env } from "../src/env.js";
 
-/**
- * Fixture builders for integration tests. Every one takes overrides so a test
- * states only the fields it actually cares about — the rest is plausible noise.
- */
+/** Every business belongs to a user, so emptying that table empties all the others. */
+export async function emptyDatabase(): Promise<void> {
+  await db.execute(sql`TRUNCATE TABLE "user", verification CASCADE`);
+}
 
 let seq = 0;
 const uniq = () => `${Date.now()}-${++seq}`;
@@ -48,6 +52,37 @@ export const SERVICES: Service[] = [
   },
 ];
 
+export async function makeOwner() {
+  const rows = await db
+    .insert(user)
+    .values({ name: "Dana Whitfield", email: `owner-${uniq()}@example.com` })
+    .returning();
+  return rows[0]!;
+}
+
+/** Google linked for the calendar, with the tokens encrypted the way Better Auth stores them. */
+export async function makeGoogleAccount(
+  userId: string,
+  overrides: Partial<typeof account.$inferInsert> = {},
+) {
+  const encrypted = (data: string) =>
+    symmetricEncrypt({ key: env.BETTER_AUTH_SECRET, data });
+  const rows = await db
+    .insert(account)
+    .values({
+      userId,
+      providerId: "google",
+      accountId: uniq(),
+      accessToken: await encrypted("first"),
+      refreshToken: await encrypted("refresh"),
+      accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      scope: ["openid", "email", "profile", ...CALENDAR_SCOPES].join(","),
+      ...overrides,
+    })
+    .returning();
+  return rows[0]!;
+}
+
 export async function makeAgent(overrides: Partial<typeof agents.$inferInsert> = {}) {
   const rows = await db
     .insert(agents)
@@ -60,7 +95,7 @@ export async function makeAgent(overrides: Partial<typeof agents.$inferInsert> =
       greeting: AGENT_PROFILE.greeting,
       farewell: AGENT_PROFILE.farewell,
       fallback: AGENT_PROFILE.fallback,
-      clerkUserId: `user_${uniq()}`,
+      ownerId: overrides.ownerId ?? (await makeOwner()).id,
       ...overrides,
     })
     .returning();

@@ -1,0 +1,32 @@
+import { describe, it, expect } from "vitest";
+import { makeAgent } from "@receptionist/core/tests/factories.js";
+import { OWNER, send, signUp, signUpOwner } from "./helpers/signed-in.js";
+
+const STRANGER = { ...OWNER, email: "stranger@example.com" };
+
+const registrationOpen = async () =>
+  (await (await send("GET", "/api/sign-in")).json()).registrationOpen;
+
+describe("signing up", () => {
+  it("makes the first person the owner, and refuses the second", async () => {
+    expect(await registrationOpen()).toBe(true);
+    expect((await signUp(OWNER)).status).toBe(200);
+
+    expect(await registrationOpen()).toBe(false);
+    expect((await signUp(STRANGER)).status).toBe(403);
+  });
+});
+
+describe("someone signed in", () => {
+  it("reaches the business they own, and no other", async () => {
+    const { ownerId, cookie } = await signUpOwner();
+    await makeAgent({ businessName: "Somebody else's" });
+    expect((await send("GET", "/api/admin/settings", undefined, cookie)).status).toBe(
+      404,
+    );
+
+    await makeAgent({ ownerId, businessName: "Dana's Salon" });
+    const res = await send("GET", "/api/admin/settings", undefined, cookie);
+    expect((await res.json()).business.name).toBe("Dana's Salon");
+  });
+});

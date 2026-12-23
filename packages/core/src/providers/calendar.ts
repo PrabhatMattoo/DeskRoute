@@ -1,32 +1,28 @@
-import type { CalendarOption } from "@receptionist/shared";
-
 const GOOGLE_CALENDAR_BASE = "https://www.googleapis.com/calendar/v3";
 
 export type BusyRange = { start: Date; end: Date };
 
-/** Raised when the token is valid but was minted without the calendar scope. */
-export class CalendarScopeMissingError extends Error {
-  constructor() {
-    super("[calendar] the Google token carries no calendar scope");
-    this.name = "CalendarScopeMissingError";
-  }
+/** A calendar the account owns. */
+export type OwnedCalendar = { id: string; name: string; primary: boolean };
+
+/** What Google answers when the owner has taken DeskRoute's access away. */
+async function accessEnded(res: Response): Promise<boolean> {
+  if (res.status === 401) return true;
+  if (res.status !== 403) return false;
+  // Google also answers 403 for a quota, or when the operator never enabled the Calendar API.
+  return (await res.clone().text()).includes("insufficientPermissions");
 }
 
-/**
- * Filtered to calendars the account can create events on, so a read-only
- * subscription cannot be chosen and then fail at the first booking.
- */
-export async function listCalendars(accessToken: string): Promise<CalendarOption[]> {
+/** Null when the account no longer lets DeskRoute in. Any other failure throws. */
+export async function listOwnedCalendars(
+  accessToken: string,
+): Promise<OwnedCalendar[] | null> {
   const res = await fetch(
-    `${GOOGLE_CALENDAR_BASE}/users/me/calendarList?minAccessRole=writer`,
+    `${GOOGLE_CALENDAR_BASE}/users/me/calendarList?minAccessRole=owner`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
 
-  // A sign-in token carries no calendar scope, which is the normal state of a
-  // disconnected account rather than a failure.
-  if (res.status === 401 || res.status === 403) {
-    throw new CalendarScopeMissingError();
-  }
+  if (await accessEnded(res)) return null;
 
   if (!res.ok) {
     const body = await res.text();
@@ -34,18 +30,12 @@ export async function listCalendars(accessToken: string): Promise<CalendarOption
   }
 
   const data = (await res.json()) as {
-    items?: Array<{
-      id: string;
-      summary?: string;
-      timeZone?: string;
-      primary?: boolean;
-    }>;
+    items?: Array<{ id: string; summary?: string; primary?: boolean }>;
   };
 
   return (data.items ?? []).map((item) => ({
     id: item.id,
-    summary: item.summary ?? item.id,
-    timeZone: item.timeZone,
+    name: item.summary ?? item.id,
     primary: item.primary === true,
   }));
 }

@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import type { DashboardMetrics } from '@/lib/api-types'
 import { FilterPills } from '@/components/ui/filter-pills'

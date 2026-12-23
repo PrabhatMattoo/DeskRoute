@@ -29,7 +29,7 @@ function minutesBetween(a: string | null, b: string | null): number | null {
   return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000)
 }
 
-export default function AppointmentsPage() {
+export function AppointmentsPage() {
   const zone = useAgentZone()
   const { data, isLoading } = useQuery({
     queryKey: keys.appointments,

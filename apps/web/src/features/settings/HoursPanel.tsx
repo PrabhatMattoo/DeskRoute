@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -16,7 +17,7 @@ import { NumberField } from '@/components/ui/number-field'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/client'
-import { keys, ensureOk } from '@/lib/queries'
+import { keys } from '@/lib/queries'
 import { formatDate, UNIT } from '@/lib/formatters'
 import type { AppSettings } from '@/lib/api-types'
 import { Section, Row, SubRow } from './SettingsList'
@@ -141,17 +142,16 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
 
   const save = useMutation({
     mutationFn: () =>
-      client.admin.settings
-        .$patch({
+      parseResponse(
+        client.admin.settings.$patch({
           json: { business: { businessHours: hours, bookingPolicy: policy } },
-        })
-        .then(ensureOk),
+        }),
+      ),
     onSuccess: async () => {
       expectReseed()
       await qc.invalidateQueries({ queryKey: keys.settings })
       toast.success('Hours saved')
     },
-    onError: () => toast.error('Could not save. Check the times and try again.'),
   })
 
   function setDay(day: Weekday, intervals: TimeInterval[]) {

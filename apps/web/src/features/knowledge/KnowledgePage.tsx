@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { BookOpen, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { KnowledgeItem } from '@/lib/api-types'
@@ -10,12 +11,12 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { EmptyState } from '@/layout/EmptyState'
-import { keys, fetchers, ensureOk } from '@/lib/queries'
+import { keys, fetchers } from '@/lib/queries'
 import { client } from '@/lib/client'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatDate } from '@/lib/formatters'
 
-export default function KnowledgePage() {
+export function KnowledgePage() {
   const qc = useQueryClient()
   const zone = useAgentZone()
   const [search, setSearch] = useState('')
@@ -28,12 +29,11 @@ export default function KnowledgePage() {
 
   const del = useMutation({
     mutationFn: (id: string) =>
-      client.admin.knowledge[':id'].$delete({ param: { id } }).then(ensureOk),
+      parseResponse(client.admin.knowledge[':id'].$delete({ param: { id } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.knowledge })
       toast.success('Answer deleted')
     },
-    onError: () => toast.error('Could not delete that answer. Try again.'),
   })
 
   const items = useMemo(() => {

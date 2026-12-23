@@ -31,6 +31,18 @@ export async function createCall(input: CreateCallInput): Promise<CallRow> {
   return rows[0];
 }
 
+/** Set once the caller is looked up, so the call row never waits for it. */
+export async function setCallCaller(
+  agentId: string,
+  callId: string,
+  callerId: string,
+): Promise<void> {
+  await db
+    .update(calls)
+    .set({ callerId })
+    .where(and(eq(calls.agentId, agentId), eq(calls.id, callId)));
+}
+
 export type FinishCallData = {
   outcome: CallOutcome;
   transcript: TranscriptEntry[];

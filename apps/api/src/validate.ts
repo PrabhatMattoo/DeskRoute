@@ -1,10 +1,21 @@
 import { zValidator } from "@hono/zod-validator";
-import type { ZodType } from "zod";
+import type { ZodError, ZodType } from "zod";
+import { ApiError, type FieldLocation } from "@receptionist/core/api-error.js";
 
-/** A failed body parse answers 400 with the flattened issues the dashboard already reads. */
+function refuse(error: ZodError, locate: (path: string) => FieldLocation): never {
+  const errors = error.issues.map((issue) => ({
+    detail: issue.message,
+    ...locate(issue.path.join("/")),
+  }));
+  throw new ApiError(400, errors[0]!.detail, errors);
+}
+
 export const body = <T extends ZodType>(schema: T) =>
-  zValidator("json", schema, (result, c) => {
-    if (!result.success) return c.json({ error: result.error.flatten() }, 400);
+  zValidator("json", schema, (result) => {
+    if (!result.success) refuse(result.error, (path) => ({ pointer: `#/${path}` }));
   });
 
-export const query = <T extends ZodType>(schema: T) => zValidator("query", schema);
+export const query = <T extends ZodType>(schema: T) =>
+  zValidator("query", schema, (result) => {
+    if (!result.success) refuse(result.error, (path) => ({ parameter: path }));
+  });

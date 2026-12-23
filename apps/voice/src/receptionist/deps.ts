@@ -12,10 +12,7 @@ export type CallState = {
 /** A slot the agent offered, with the service it was computed for. */
 export type HeldSlot = { slot: Slot; service: Service };
 
-/**
- * Opaque handles, so the model never sees or invents a timestamp and nothing is
- * bookable that was not offered. Per call: an offer lasts the conversation.
- */
+/** Opaque handles, so the model never invents a time and books only what was offered. */
 export type SlotStore = {
   held: Map<string, HeldSlot>;
   nextId: number;
@@ -29,21 +26,13 @@ export type AgentDeps = {
   /** null when the caller withheld their number — see agent/caller.ts. */
   callerPhone: string | null;
   callId: string; // generated locally via crypto.randomUUID() — never empty
-  /**
-   * True once the `calls` row exists. Anything writing a foreign key to it awaits
-   * this, rather than the insert moving onto the path to first audio. Never rejects.
-   */
+  /** True once the `calls` row exists. Whatever points at that row waits for it. Never rejects. */
   callRowReady: Promise<boolean>;
+  /** Null when Google no longer lets DeskRoute into the calendar. */
   getGoogleToken: () => Promise<string | null>;
-  /**
-   * The connected calendar's id in its provider's system, or null when no
-   * calendar has been chosen. The provider is on `agent.calendarProvider`.
-   */
+  /** The calendar bookings go into, or null when none has been chosen. */
   calendarExternalId: string | null;
-  /**
-   * The agent's whole knowledge base, inlined into the system prompt at call
-   * start.
-   */
+  /** The agent's whole knowledge base, inlined into the system prompt. */
   knowledge: KnowledgeEntry[];
   callState: CallState;
   slots: SlotStore;

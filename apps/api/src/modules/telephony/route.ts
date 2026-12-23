@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../../types.js";
 import {
-  getAgentById,
   addPhoneNumber,
   listPhoneNumbers,
   removePhoneNumber,
@@ -10,24 +9,16 @@ import {
   searchPhoneNumbers,
   purchasePhoneNumber,
   releasePhoneNumber,
-  InvalidAreaCode,
 } from "@receptionist/core/providers/telephony.js";
 import { areaCodeQuerySchema, phoneProvisionSchema } from "../../schemas.js";
 import { body, query } from "../../validate.js";
 
 export const telephony = new Hono<AppEnv>()
-  .get("/search", query(areaCodeQuerySchema), async (c) => {
-    try {
-      return c.json(await searchPhoneNumbers(c.req.valid("query").areaCode));
-    } catch (err) {
-      if (err instanceof InvalidAreaCode) return c.json({ message: err.message }, 400);
-      throw err;
-    }
-  })
+  .get("/search", query(areaCodeQuerySchema), async (c) =>
+    c.json(await searchPhoneNumbers(c.req.valid("query").areaCode)),
+  )
   .post("/provision", body(phoneProvisionSchema), async (c) => {
-    const agentId = c.get("agentId");
-    const agent = await getAgentById(agentId);
-    if (!agent) return c.json({ error: "Agent not found" }, 404);
+    const agentId = c.get("agent").id;
 
     const purchased = await purchasePhoneNumber(c.req.valid("json").phoneNumber);
     try {
@@ -42,9 +33,7 @@ export const telephony = new Hono<AppEnv>()
     return c.json({ phoneNumber: purchased.e164_format });
   })
   .delete("/", async (c) => {
-    const agentId = c.get("agentId");
-    const agent = await getAgentById(agentId);
-    if (!agent) return c.json({ error: "Agent not found" }, 404);
+    const agentId = c.get("agent").id;
 
     for (const number of await listPhoneNumbers(agentId)) {
       await releasePhoneNumber(number.e164).catch((e: unknown) =>

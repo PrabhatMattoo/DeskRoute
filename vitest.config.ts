@@ -1,18 +1,17 @@
 import { defineConfig } from "vitest/config";
 import { testDatabaseUrl } from "./scripts/test-db-url.mjs";
 
-/**
- * Split by filename: *.test.ts needs nothing, *.int.test.ts needs the Docker
- * Postgres, *.live.test.ts needs real credentials and spends tokens.
- */
+/** `*.int.test.ts` needs the Docker Postgres, and `*.live.test.ts` real credentials. */
 const testEnv = {
   PORT: "8080",
   DATABASE_URL: testDatabaseUrl(),
   LIVEKIT_URL: "wss://test.livekit.cloud",
   LIVEKIT_API_KEY: "test-key",
   LIVEKIT_API_SECRET: "test-secret",
-  CLERK_SECRET_KEY: "sk_test_dummy",
-  CLERK_PUBLISHABLE_KEY: "pk_test_Y2xlcmsuZXhhbXBsZS5jb20k",
+  BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
+  BETTER_AUTH_URL: "http://localhost:5173",
+  GOOGLE_CLIENT_ID: "test-client",
+  GOOGLE_CLIENT_SECRET: "test-client-secret",
   LLM_MODEL: "anthropic/claude-haiku-4.5",
   OPENROUTER_API_KEY: "test-key",
   OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
@@ -56,8 +55,7 @@ export default defineConfig({
       },
       {
         test: {
-          // Not `base`: injecting testEnv would point live tests at the Docker
-          // database and a dummy Clerk key. setup.live.ts loads the real values.
+          // Not `base`, whose dummy values would hide the real ones `pnpm test:live` loads.
           globals: true,
           environment: "node" as const,
           name: "live",

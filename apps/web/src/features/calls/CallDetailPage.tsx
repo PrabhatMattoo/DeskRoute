@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft } from 'lucide-react'
 import type { CallDetail } from '@/lib/api-types'
@@ -25,7 +25,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** A call is a record with a URL, so it gets a page rather than a drawer. */
-export default function CallDetailPage() {
+export function CallDetailPage() {
   const { id = '' } = useParams()
   const zone = useAgentZone()
 

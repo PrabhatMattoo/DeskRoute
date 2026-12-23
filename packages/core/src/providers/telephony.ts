@@ -1,5 +1,6 @@
 import { AccessToken } from "livekit-server-sdk";
 import type { AvailableNumber } from "@receptionist/shared";
+import { ApiError } from "../api-error.js";
 import { env } from "../env.js";
 
 const LIVEKIT_HTTP = env.LIVEKIT_URL.replace("wss://", "https://").replace(
@@ -40,7 +41,10 @@ const AREA_CODE = /^\d{3}$/;
  */
 export async function searchPhoneNumbers(areaCode?: string): Promise<AvailableNumber[]> {
   if (areaCode && !AREA_CODE.test(areaCode)) {
-    throw new InvalidAreaCode(areaCode);
+    throw new ApiError(
+      400,
+      `${areaCode} isn't an area code. Give three digits, or leave it blank.`,
+    );
   }
 
   const data = await twirp("SearchPhoneNumbers", {
@@ -49,14 +53,6 @@ export async function searchPhoneNumbers(areaCode?: string): Promise<AvailableNu
     limit: 10,
   });
   return (data.items as AvailableNumber[]) ?? [];
-}
-
-/** A bad area code is the caller's mistake, so it gets a 400 and a reason. */
-export class InvalidAreaCode extends Error {
-  constructor(public readonly given: string) {
-    super(`"${given}" is not an area code. Give three digits, or leave it blank.`);
-    this.name = "InvalidAreaCode";
-  }
 }
 
 export async function purchasePhoneNumber(

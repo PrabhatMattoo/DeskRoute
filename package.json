@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22"
   },
   "scripts": {
     "dev": "concurrently --names \"api,voice,web\" --prefix-colors \"cyan,yellow,magenta\" --kill-others \"pnpm -F api dev\" \"pnpm -F voice dev\" \"pnpm -F web dev\"",
@@ -18,9 +18,10 @@
     "format:check": "prettier --check .",
     "test": "vitest run --project unit",
     "test:int": "DATABASE_URL=$(node scripts/test-db-url.mjs) pnpm -F @receptionist/core exec drizzle-kit migrate && vitest run --project int",
-    "test:live": "vitest run --project live",
+    "test:live": "dotenv -e apps/voice/.env -- vitest run --project live",
     "test:web": "pnpm -F web test",
     "db:generate": "pnpm -F @receptionist/core exec dotenv -e .env -- drizzle-kit generate",
+    "reset-password": "pnpm -F api reset-password",
     "db:migrate": "pnpm -F @receptionist/core exec dotenv -e .env -- drizzle-kit migrate"
   },
   "devDependencies": {
@@ -28,7 +29,6 @@
     "@receptionist/core": "workspace:*",
     "concurrently": "9.2.1",
     "dotenv-cli": "10.0.0",
-    "drizzle-orm": "0.45.2",
     "prettier": "3.9.6",
     "typescript": "5.9.3",
     "vitest": "4.1.10"

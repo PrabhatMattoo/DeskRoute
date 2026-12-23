@@ -1,7 +1,5 @@
-import { Suspense } from 'react'
-import { Outlet, Link, useLocation } from 'react-router-dom'
-import { useUser, useClerk } from '@clerk/react'
-import { useQuery } from '@tanstack/react-query'
+import { Outlet, Link, useLocation } from 'react-router'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Home,
   AlertCircle,
@@ -12,7 +10,9 @@ import {
   LogOut,
   Code,
 } from 'lucide-react'
-import { keys, fetchers } from '@/lib/queries'
+import { authClient } from '@/lib/auth-client'
+import { calendarQuery, keys, fetchers, sessionQuery } from '@/lib/queries'
+import { openSignIn } from '@/lib/query-client'
 import {
   Sidebar,
   SidebarContent,
@@ -29,7 +29,6 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
-import { RouteSkeleton } from './RouteSkeleton'
 import { setupItems } from '@/features/home/setup-items'
 
 interface NavItem {
@@ -51,14 +50,18 @@ function isPathActive(pathname: string, item: NavItem): boolean {
   return pathname === item.to || pathname.startsWith(item.to + '/')
 }
 
-export default function AppLayout() {
+export function AppLayout() {
   const { pathname } = useLocation()
   const { data: pendingEscalations } = useQuery({
     queryKey: keys.escalations('pending'),
     queryFn: () => fetchers.escalations('pending'),
   })
-  const { user } = useUser()
-  const { signOut } = useClerk()
+  const { data: session } = useQuery(sessionQuery)
+  const { data: calendar } = useQuery(calendarQuery)
+  const signOut = useMutation({
+    mutationFn: () => authClient.signOut({ fetchOptions: { throw: true } }),
+    onSuccess: openSignIn,
+  })
 
   // What makes dismissing the checklist safe: this entry stands exactly while
   // something is outstanding.
@@ -66,11 +69,13 @@ export default function AppLayout() {
     queryKey: keys.settings,
     queryFn: fetchers.settings,
   })
-  const setupLeft = settings ? setupItems(settings).filter((i) => !i.done).length : 0
+  const setupLeft = settings
+    ? setupItems(settings, calendar).filter((i) => !i.done).length
+    : 0
 
   const pendingCount = pendingEscalations?.length ?? 0
-  const firstName = user?.firstName || 'User'
-  const avatarUrl = user?.imageUrl
+  const name = session?.user.name
+  const avatarUrl = session?.user.image
 
   return (
     <SidebarProvider>
@@ -171,7 +176,7 @@ export default function AppLayout() {
             <SidebarMenuItem>
               <div
                 className="flex h-8 items-center gap-2 rounded-lg p-2 text-sm text-sidebar-foreground"
-                title={firstName}
+                title={name}
               >
                 {avatarUrl ? (
                   <img
@@ -183,11 +188,11 @@ export default function AppLayout() {
                   <span className="size-[18px] shrink-0 rounded-full bg-sunk-1" />
                 )}
                 <span className="truncate group-data-[collapsible=icon]:hidden">
-                  {firstName}
+                  {name}
                 </span>
               </div>
               <SidebarMenuAction
-                onClick={() => signOut()}
+                onClick={() => signOut.mutate()}
                 aria-label="Sign out"
                 title="Sign out"
               >
@@ -200,9 +205,7 @@ export default function AppLayout() {
 
       <SidebarInset className="stage-float my-2.5 mr-3">
         <div className="flex flex-col flex-1 overflow-auto">
-          <Suspense fallback={<RouteSkeleton />}>
-            <Outlet />
-          </Suspense>
+          <Outlet />
         </div>
       </SidebarInset>
     </SidebarProvider>

@@ -30,27 +30,15 @@ export function disclosureFor(recordCalls: boolean): Disclosure {
     : { text: AI_DISCLOSURE_NOT_RECORDED, version: DISCLOSURE_VERSION_NOT_RECORDED };
 }
 
-/** A union of one, so no column has to name a vendor. */
-export type CalendarProvider = "google";
-
 /** Who sold the number. `manual` is one the operator wired up themselves. */
 export type PhoneNumberProvider = "livekit" | "twilio" | "telnyx" | "manual";
 
-/** Display data for the connected calendar. Never read on the call path. */
-export type CalendarPayload = {
-  /** The calendar's own name, so Settings can show "Bookings", not a raw id. */
-  summary: string;
-  /** The calendar's timezone as the provider reports it, for display only. */
-  timeZone?: string;
-};
-
-/** One of the calendars a connected account can offer, for the picker. */
-export interface CalendarOption {
-  id: string;
-  summary: string;
-  timeZone?: string;
-  primary: boolean;
-}
+/** What booking needs from Google: when the owner is busy, their calendars, and events on them. */
+export const CALENDAR_SCOPES = [
+  "https://www.googleapis.com/auth/calendar.freebusy",
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+  "https://www.googleapis.com/auth/calendar.events.owned",
+];
 
 /** A line of the conversation, as plain text. Carries no timing: chat message
  *  timestamps do not line up with the recording. */

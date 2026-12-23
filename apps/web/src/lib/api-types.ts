@@ -22,3 +22,6 @@ export type AppointmentItem = InferResponseType<
 >[number]
 export type DashboardMetrics = InferResponseType<typeof client.admin.metrics.$get, 200>
 export type AppSettings = InferResponseType<typeof client.admin.settings.$get, 200>
+export type CalendarStatus = InferResponseType<typeof client.admin.calendar.$get, 200>
+export type BookableCalendar = CalendarStatus['calendars'][number]
+export type SignInOptions = InferResponseType<(typeof client)['sign-in']['$get'], 200>

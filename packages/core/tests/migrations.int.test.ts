@@ -57,6 +57,7 @@ describe("migration chain", () => {
 
       expect(names).toEqual(
         expect.arrayContaining([
+          "account",
           "agents",
           "appointments",
           "callers",
@@ -65,6 +66,9 @@ describe("migration chain", () => {
           "knowledge_items",
           "phone_numbers",
           "services",
+          "session",
+          "user",
+          "verification",
         ]),
       );
     } finally {

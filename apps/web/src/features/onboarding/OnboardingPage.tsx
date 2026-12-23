@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { client } from '@/lib/client'
-import { keys, ApiError, ensureOk } from '@/lib/queries'
+import { businessQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -21,7 +21,7 @@ const TIMEZONES: string[] = Intl.supportedValuesOf('timeZone')
 
 /** A name, a number and a timezone answer a call. Services, hours and the
  *  calendar book on it, and live on Home's setup checklist. */
-export default function OnboardingPage() {
+export function OnboardingPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
 
@@ -31,40 +31,34 @@ export default function OnboardingPage() {
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
   )
   const [phoneNumber, setPhoneNumber] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   const ready = name.trim().length > 0 && industry.trim().length > 0 && !!phoneNumber
 
-  async function finish() {
-    if (!ready || submitting) return
-    setSubmitting(true)
-    try {
-      const res = await client.onboarding.$post({
-        json: {
-          name: name.trim(),
-          industry: industry.trim(),
-          timezone,
-          phoneNumber: phoneNumber!,
-          agentProfile: {
-            name: 'Your agent',
-            greeting: `Thanks for calling ${name.trim()}. How can I help?`,
-            farewell: 'Thanks for calling. Have a good day.',
-            fallback:
-              'I am not sure about that one, but I will pass it on and someone will get back to you.',
+  const finish = useMutation({
+    mutationFn: () =>
+      parseResponse(
+        client.onboarding.$post({
+          json: {
+            name: name.trim(),
+            industry: industry.trim(),
+            timezone,
+            phoneNumber: phoneNumber!,
+            agentProfile: {
+              name: 'Your agent',
+              greeting: `Thanks for calling ${name.trim()}. How can I help?`,
+              farewell: 'Thanks for calling. Have a good day.',
+              fallback:
+                'I am not sure about that one, but I will pass it on and someone will get back to you.',
+            },
           },
-        },
-      })
-      await ensureOk(res)
-      // The gate caches its answer for the session, so it has to be told.
-      await qc.invalidateQueries({ queryKey: keys.session })
-      navigate('/')
-    } catch (err: unknown) {
-      const message = (err instanceof ApiError && err.info) || 'Setup failed. Try again.'
-      toast.error(message)
-    } finally {
-      setSubmitting(false)
-    }
-  }
+        }),
+      ),
+    onSuccess: async () => {
+      // The router reads its answer once, so it has to be told that it changed.
+      await qc.invalidateQueries(businessQuery)
+      await navigate('/')
+    },
+  })
 
   return (
     <div className="min-h-screen bg-background px-6 py-12">
@@ -139,8 +133,12 @@ export default function OnboardingPage() {
         </section>
 
         <div className="flex items-center gap-3 pb-6">
-          <Button size="lg" disabled={!ready || submitting} onClick={finish}>
-            {submitting ? 'Setting up…' : 'Finish setup'}
+          <Button
+            size="lg"
+            disabled={!ready || finish.isPending}
+            onClick={() => finish.mutate()}
+          >
+            {finish.isPending ? 'Setting up…' : 'Finish setup'}
           </Button>
           <span className="text-muted-foreground">
             Nothing is bought until you press this.

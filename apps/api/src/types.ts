@@ -1,8 +1,7 @@
-import type { Context } from "hono";
+import type { AgentConfig } from "@receptionist/core/repositories/agents.js";
 
 /** What `requireUser` leaves behind. */
 export type UserEnv = { Variables: { userId: string } };
 
-export type AppVariables = UserEnv["Variables"] & { agentId: string };
-export type AppEnv = { Variables: AppVariables };
-export type AppContext = Context<AppEnv>;
+/** What `requireAgent` adds to it. */
+export type AppEnv = { Variables: UserEnv["Variables"] & { agent: AgentConfig } };

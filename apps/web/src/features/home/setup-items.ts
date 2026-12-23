@@ -1,4 +1,4 @@
-import type { AppSettings } from '@/lib/api-types'
+import type { AppSettings, CalendarStatus } from '@/lib/api-types'
 
 export interface SetupItem {
   id: 'services' | 'hours' | 'calendar'
@@ -10,11 +10,12 @@ export interface SetupItem {
   done: boolean
 }
 
-/**
- * The three things between answering a phone and booking on it. Hours are valid
- * from creation, so only `hoursSeen` says whether they have been looked at.
- */
-export function setupItems(settings: AppSettings): SetupItem[] {
+/** What stands between answering a phone and booking on it. Until Google has answered for
+ *  the calendar, the owner's own choice of one stands. */
+export function setupItems(
+  settings: AppSettings,
+  calendar: CalendarStatus | undefined,
+): SetupItem[] {
   return [
     {
       id: 'services',
@@ -44,7 +45,7 @@ export function setupItems(settings: AppSettings): SetupItem[] {
       minutes: '1 min',
       action: 'Connect',
       to: '/settings?tab=connections',
-      done: Boolean(settings.business.calendarExternalId),
+      done: settings.business.calendarChosen && !calendar?.broken,
     },
   ]
 }

@@ -1,58 +1,64 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.js";
-import { getAgentById, updateAgent } from "@receptionist/core/repositories/agents.js";
-import {
-  listCalendars,
-  CalendarScopeMissingError,
-} from "@receptionist/core/providers/calendar.js";
-import {
-  getGoogleOAuthToken,
-  forgetGoogleOAuthToken,
-} from "@receptionist/core/providers/googleAuth.js";
+import { ApiError } from "@receptionist/core/api-error.js";
+import { auth } from "@receptionist/core/auth.js";
+import { listOwnedCalendars } from "@receptionist/core/providers/calendar.js";
+import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.js";
+import { updateAgent } from "@receptionist/core/repositories/agents.js";
+import { CALENDAR_SCOPES } from "@receptionist/shared";
 import { calendarSelectSchema } from "../../schemas.js";
+import type { AppEnv } from "../../types.js";
 import { body } from "../../validate.js";
 
-export const calendar = new Hono<AppEnv>()
-  .get("/list", async (c) => {
-    const token = await getGoogleOAuthToken(c.get("userId"));
-    // No token and a sign-in token without calendar scope are the same answer.
-    if (!token) return c.json({ connected: false, calendars: [] });
+/** Every calendar a booking could go into today, asked of Google rather than remembered. */
+async function listBookableCalendars(userId: string, headers: Headers) {
+  const linked = (await auth.api.listUserAccounts({ headers })).filter((account) =>
+    CALENDAR_SCOPES.every((scope) => account.scopes.includes(scope)),
+  );
+  const calendars = await Promise.all(
+    linked.map(async ({ id: accountId }) => {
+      const token = await getGoogleAccessToken(userId, accountId);
+      const owned = token && (await listOwnedCalendars(token));
+      return (owned || []).map((calendar) => ({ ...calendar, accountId }));
+    }),
+  );
+  return calendars.flat();
+}
 
-    try {
-      return c.json({ connected: true, calendars: await listCalendars(token) });
-    } catch (err) {
-      if (err instanceof CalendarScopeMissingError) {
-        return c.json({ connected: false, calendars: [] });
-      }
-      throw err;
-    }
+export const calendar = new Hono<AppEnv>()
+  .get("/", async (c) => {
+    const { calendarAccountId, calendarExternalId } = c.get("agent");
+    const calendars = await listBookableCalendars(c.get("userId"), c.req.raw.headers);
+    const connected = calendars.find(
+      ({ accountId, id }) => accountId === calendarAccountId && id === calendarExternalId,
+    );
+    return c.json({
+      calendars,
+      connected: connected ?? null,
+      broken: calendarAccountId !== null && !connected,
+    });
   })
   .patch("/", body(calendarSelectSchema), async (c) => {
-    const { calendarId, summary, timeZone } = c.req.valid("json");
+    const { accountId, calendarId } = c.req.valid("json");
+    const calendars = await listBookableCalendars(c.get("userId"), c.req.raw.headers);
+    if (
+      !calendars.some(
+        (option) => option.accountId === accountId && option.id === calendarId,
+      )
+    ) {
+      throw new ApiError(409, "That calendar isn't available any more. Choose another.");
+    }
 
-    // The display name is stored beside the id so Settings renders a name
-    // without a round trip to Google on every load.
-    await updateAgent(c.get("agentId"), {
-      calendarProvider: "google",
+    await updateAgent(c.get("agent").id, {
+      calendarAccountId: accountId,
       calendarExternalId: calendarId,
-      calendarPayload: { summary, ...(timeZone ? { timeZone } : {}) },
     });
-
-    return c.json({ connected: true, calendarExternalId: calendarId });
+    return c.body(null, 204);
   })
-  // Existing appointments stay: they are commitments in a calendar the owner
-  // still holds. The agent stops offering new ones.
+  // The Google account stays linked, since it can also be how the owner signs in.
   .delete("/", async (c) => {
-    const agentId = c.get("agentId");
-    const agent = await getAgentById(agentId);
-    if (!agent) return c.json({ error: "Agent not found" }, 404);
-
-    await updateAgent(agentId, {
-      calendarProvider: null,
+    await updateAgent(c.get("agent").id, {
+      calendarAccountId: null,
       calendarExternalId: null,
-      calendarPayload: null,
     });
-
-    forgetGoogleOAuthToken(c.get("userId"));
-    return c.json({ connected: false });
+    return c.body(null, 204);
   });

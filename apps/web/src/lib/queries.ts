@@ -1,7 +1,8 @@
-import type { ClientResponse } from 'hono/client'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import { client } from './client'
+import { queryOptions } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import type { EscalationStatus } from '@receptionist/shared'
+import { authClient } from './auth-client'
+import { client } from './client'
 import type { Period } from './types'
 
 export const keys = {
@@ -15,98 +16,58 @@ export const keys = {
   calls: () => ['calls'] as const,
   call: (id: string) => ['calls', id] as const,
   callRecording: (id: string) => ['calls', id, 'recording'] as const,
-  session: ['session'] as const,
   settings: ['settings'] as const,
   appointments: ['appointments'] as const,
-  calendarList: ['calendar', 'list'] as const,
-}
-
-/** A non-2xx throws, which is what React Query turns into an error state. `info`
- *  carries the server's own message where it sent one. */
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public info?: string,
-  ) {
-    super(info ?? `Request failed with status ${status}`)
-    this.name = 'ApiError'
-  }
-}
-
-/** Rejects a mutation on a non-2xx, which `fetch` resolves rather than throws. */
-export async function ensureOk(
-  res: ClientResponse<unknown, ContentfulStatusCode, 'json'>,
-): Promise<void> {
-  if (!res.ok) return fail(res)
-}
-
-export async function fail(
-  res: ClientResponse<unknown, ContentfulStatusCode, 'json'>,
-): Promise<never> {
-  let info: string | undefined
-  try {
-    const body: unknown = await res.json()
-    if (body && typeof body === 'object') {
-      const b = body as { message?: unknown; error?: unknown }
-      if (typeof b.message === 'string') info = b.message
-      else if (typeof b.error === 'string') info = b.error
-    }
-  } catch {
-    /* no JSON body to read */
-  }
-  throw new ApiError(res.status, info)
 }
 
 export const fetchers = {
-  metrics: async (period: Period) => {
-    const res = await client.admin.metrics.$get({ query: { period } })
-    return res.ok ? res.json() : fail(res)
-  },
+  metrics: (period: Period) =>
+    parseResponse(client.admin.metrics.$get({ query: { period } })),
 
-  escalations: async (status: EscalationStatus) => {
-    const res = await client.admin.escalations.$get({ query: { status } })
-    return res.ok ? res.json() : fail(res)
-  },
+  escalations: (status: EscalationStatus) =>
+    parseResponse(client.admin.escalations.$get({ query: { status } })),
 
-  knowledge: async () => {
-    const res = await client.admin.knowledge.$get()
-    return res.ok ? res.json() : fail(res)
-  },
+  knowledge: () => parseResponse(client.admin.knowledge.$get()),
 
-  calls: async ({ limit = 25, offset = 0 }: { limit?: number; offset?: number } = {}) => {
-    const res = await client.admin.calls.$get({
-      query: { limit: String(limit), offset: String(offset) },
-    })
-    return res.ok ? res.json() : fail(res)
-  },
+  calls: ({ limit, offset }: { limit: number; offset: number }) =>
+    parseResponse(
+      client.admin.calls.$get({
+        query: { limit: String(limit), offset: String(offset) },
+      }),
+    ),
 
-  call: async (id: string) => {
-    const res = await client.admin.calls[':id'].$get({ param: { id } })
-    return res.ok ? res.json() : fail(res)
-  },
+  call: (id: string) => parseResponse(client.admin.calls[':id'].$get({ param: { id } })),
 
-  callRecording: async (id: string) => {
-    const res = await client.admin.calls[':id'].recording.$get({ param: { id } })
-    return res.ok ? res.json() : fail(res)
-  },
+  callRecording: (id: string) =>
+    parseResponse(client.admin.calls[':id'].recording.$get({ param: { id } })),
 
-  session: async () => {
-    const res = await client.onboarding.session.$get()
-    return res.ok ? res.json() : fail(res)
-  },
+  settings: () => parseResponse(client.admin.settings.$get()),
 
-  settings: async () => {
-    const res = await client.admin.settings.$get()
-    return res.ok ? res.json() : fail(res)
-  },
-
-  appointments: async () => {
-    const res = await client.admin.appointments.$get()
-    return res.ok ? res.json() : fail(res)
-  },
-
-  calendarList: async () => {
-    const res = await client.admin.calendar.list.$get()
-    return res.ok ? res.json() : fail(res)
-  },
+  appointments: () => parseResponse(client.admin.appointments.$get()),
 }
+
+/** Who is signed in, or null. */
+export const sessionQuery = queryOptions({
+  queryKey: ['session'],
+  queryFn: () => authClient.getSession({ fetchOptions: { throw: true } }),
+})
+
+/** Whether the person signed in has a business. It changes once, when onboarding ends. */
+export const businessQuery = queryOptions({
+  queryKey: ['business'],
+  queryFn: () => parseResponse(client.onboarding.session.$get()),
+  staleTime: Infinity,
+})
+
+export const signInOptionsQuery = queryOptions({
+  queryKey: ['sign-in-options'],
+  queryFn: () => parseResponse(client['sign-in'].$get()),
+})
+
+/** Asked of Google each time, and a Google outage must not take a whole page down. */
+export const calendarQuery = queryOptions({
+  queryKey: ['calendar'],
+  queryFn: () => parseResponse(client.admin.calendar.$get()),
+  staleTime: 0,
+  throwOnError: false,
+})

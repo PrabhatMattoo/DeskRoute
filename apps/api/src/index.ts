@@ -3,11 +3,10 @@ import { env } from "./env.js";
 import { createApp } from "./app.js";
 import { closeDb } from "@receptionist/core/db/client.js";
 
-const app = createApp({ allowedOrigins: env.DASHBOARD_ORIGINS });
+const app = createApp();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, () => {
   console.log(`[server] listening on http://localhost:${env.PORT}`);
-  console.log(`[server] CORS allowed origins: ${env.DASHBOARD_ORIGINS.join(", ")}`);
 });
 
 /**

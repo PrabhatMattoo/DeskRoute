@@ -4,7 +4,6 @@ import {
   replaceServices,
   updateService,
   listServices,
-  DuplicateServiceName,
 } from "../src/repositories/services.js";
 import { makeAgent } from "./factories.js";
 
@@ -27,18 +26,18 @@ describe("services_agent_name_idx", () => {
     const agent = await makeAgent();
     await createService(agent.id, draft("Haircut"));
 
-    await expect(createService(agent.id, draft("Haircut"))).rejects.toBeInstanceOf(
-      DuplicateServiceName,
-    );
+    await expect(createService(agent.id, draft("Haircut"))).rejects.toMatchObject({
+      status: 409,
+    });
   });
 
   it("compares names without regard to case or surrounding space", async () => {
     const agent = await makeAgent();
     await createService(agent.id, draft("Haircut"));
 
-    await expect(createService(agent.id, draft("  haircut  "))).rejects.toBeInstanceOf(
-      DuplicateServiceName,
-    );
+    await expect(createService(agent.id, draft("  haircut  "))).rejects.toMatchObject({
+      status: 409,
+    });
   });
 
   it("separates a name that another name contains", async () => {
@@ -66,7 +65,7 @@ describe("services_agent_name_idx", () => {
 
     await expect(
       updateService(agent.id, colour.id, { name: "Haircut" }),
-    ).rejects.toBeInstanceOf(DuplicateServiceName);
+    ).rejects.toMatchObject({ status: 409 });
   });
 
   it("names the repeated entry when one list carries it twice", async () => {
@@ -74,6 +73,6 @@ describe("services_agent_name_idx", () => {
 
     await expect(
       replaceServices(agent.id, [draft("Haircut"), draft("haircut")]),
-    ).rejects.toBeInstanceOf(DuplicateServiceName);
+    ).rejects.toMatchObject({ status: 409 });
   });
 });

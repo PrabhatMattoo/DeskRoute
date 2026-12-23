@@ -1,7 +1,7 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import type { BusinessHours } from "@receptionist/shared";
 import { db } from "../db/client.js";
-import { calls, escalations, appointments, agents } from "../db/schema.js";
+import { calls, escalations, appointments } from "../db/schema.js";
 import { isAfterHours } from "../domain/business-hours.js";
 
 /**
@@ -71,13 +71,4 @@ export async function countPendingEscalations(agentId: string): Promise<number> 
     .from(escalations)
     .where(and(eq(escalations.agentId, agentId), eq(escalations.status, "pending")));
   return Number(rows[0]!.count);
-}
-
-export async function getHoursAndZone(agentId: string) {
-  const rows = await db
-    .select({ businessHours: agents.businessHours, timezone: agents.timezone })
-    .from(agents)
-    .where(eq(agents.id, agentId))
-    .limit(1);
-  return rows[0] ?? null;
 }

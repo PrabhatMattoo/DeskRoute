@@ -9,7 +9,7 @@ import { env } from "@receptionist/core/env.js";
  * agent as it would for a SIP call while skipping recording and the call row.
  */
 export const agent = new Hono<AppEnv>().post("/test", async (c) => {
-  const agentId = c.get("agentId");
+  const agentId = c.get("agent").id;
   const roomName = `test-${agentId}-${Date.now()}`;
 
   const at = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {

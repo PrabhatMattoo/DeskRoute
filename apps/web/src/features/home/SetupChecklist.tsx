@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SetupItem } from './setup-items'

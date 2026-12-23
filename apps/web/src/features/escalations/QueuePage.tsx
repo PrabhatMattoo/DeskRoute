@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
 import type { EscalationItem } from '@/lib/api-types'
@@ -10,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PageContainer } from '@/layout/PageContainer'
 import { EmptyState } from '@/layout/EmptyState'
 import { client } from '@/lib/client'
-import { keys, fetchers, ApiError, ensureOk } from '@/lib/queries'
+import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatDateTime } from '@/lib/formatters'
 
@@ -18,7 +19,7 @@ import { formatCaller, formatDateTime } from '@/lib/formatters'
  * One question at a time, with a way through the ones still waiting. A resolved
  * question reached by id reads back its answer instead of offering the form.
  */
-export default function QueuePage() {
+export function QueuePage() {
   const qc = useQueryClient()
   const zone = useAgentZone()
   const [params, setParams] = useSearchParams()
@@ -55,12 +56,12 @@ export default function QueuePage() {
 
   const resolve = useMutation({
     mutationFn: (text: string) =>
-      client.admin.escalations[':id'].resolve
-        .$post({
+      parseResponse(
+        client.admin.escalations[':id'].resolve.$post({
           param: { id: current!.id },
           json: { answer: text },
-        })
-        .then(ensureOk),
+        }),
+      ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.escalationsAll })
       qc.invalidateQueries({ queryKey: keys.metricsAll })
@@ -72,11 +73,6 @@ export default function QueuePage() {
       else p.delete('id')
       setParams(p, { replace: true })
       toast.success('Answered. The next caller who asks gets it.')
-    },
-    onError: (err: unknown) => {
-      const message =
-        (err instanceof ApiError && err.info) || 'Could not save that answer. Try again.'
-      toast.error(message)
     },
   })
 

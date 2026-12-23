@@ -25,6 +25,7 @@ export default function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) 
     enabled: hasRecording,
     staleTime: 0,
     gcTime: 0,
+    throwOnError: false,
   })
 
   function togglePlay() {
@@ -57,9 +58,13 @@ export default function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) 
 
   if (isLoading) return <Skeleton className="h-14 w-full rounded-lg" />
 
+  if (!recording) {
+    return <p className="text-muted-foreground">The recording didn't load. Try again.</p>
+  }
+
   return (
     <div className="rounded-xl bg-card p-3 shadow-control">
-      {recording?.url && (
+      {recording.url && (
         // The transcript rendered beside this player is the caption track.
         // eslint-disable-next-line jsx-a11y/media-has-caption
         <audio

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { useUser } from '@clerk/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { Calendar, Phone } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import type { CalendarOption } from '@receptionist/shared'
+import { CALENDAR_SCOPES } from '@receptionist/shared'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -22,14 +23,22 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { authClient } from '@/lib/auth-client'
+import { authMessage } from '@/lib/auth-messages'
 import { client } from '@/lib/client'
-import { keys, fetchers, ensureOk } from '@/lib/queries'
+import { calendarQuery, keys, signInOptionsQuery } from '@/lib/queries'
 import { formatPhone } from '@/lib/formatters'
-import type { AppSettings } from '@/lib/api-types'
+import type { AppSettings, BookableCalendar } from '@/lib/api-types'
 import { cn } from '@/lib/utils'
 import { Section, SubRow, MEASURE } from './SettingsList'
 
 type Open = 'phone' | 'calendar' | null
+
+/** Where Google sends the owner back to, with the drawer open to pick a calendar. */
+const CALENDAR_DRAWER = '/settings?tab=connections&open=calendar'
+
+/** Two linked accounts can hold a calendar with the same id. */
+const optionKey = (calendar: BookableCalendar) => `${calendar.accountId} ${calendar.id}`
 
 function ConnectionRow({
   icon: Icon,
@@ -69,86 +78,64 @@ function ConnectionRow({
 
 export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
   const qc = useQueryClient()
-  const { user } = useUser()
-  const [open, setOpen] = useState<Open>(null)
+  const [params] = useSearchParams()
+  const [open, setOpen] = useState<Open>(
+    params.get('open') === 'calendar' ? 'calendar' : null,
+  )
   const [choice, setChoice] = useState<string | null>(null)
-  const [granting, setGranting] = useState(false)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
 
   const phone = settings.business.phoneNumber
-  const calendarId = settings.business.calendarExternalId
-  const calendarName = settings.business.calendarPayload?.summary
+  const { calendarChosen } = settings.business
 
-  /* Only reaches Google while the drawer is open. A connected agent reads the
-     calendar's name from what is stored. */
-  const { data, isLoading } = useQuery({
-    queryKey: keys.calendarList,
-    queryFn: fetchers.calendarList,
-    enabled: open === 'calendar',
-    staleTime: 0,
-  })
+  const calendar = useQuery(calendarQuery)
+  const { data: signInOptions } = useQuery(signInOptionsQuery)
+  const calendars = calendar.data?.calendars ?? []
+  const connected = calendar.data?.connected ?? null
+  const broken = calendar.data?.broken ?? false
+  const connectedKey = connected && optionKey(connected)
+  const selected = calendars.find((option) => optionKey(option) === choice)
+
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.settings }),
+      qc.invalidateQueries(calendarQuery),
+    ])
 
   const selectCalendar = useMutation({
-    mutationFn: (calendar: CalendarOption) =>
-      client.admin.calendar
-        .$patch({
-          json: {
-            calendarId: calendar.id,
-            summary: calendar.summary,
-            timeZone: calendar.timeZone,
-          },
-        })
-        .then(ensureOk),
+    mutationFn: ({ accountId, id }: BookableCalendar) =>
+      parseResponse(
+        client.admin.calendar.$patch({ json: { accountId, calendarId: id } }),
+      ),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: keys.settings })
+      await refresh()
       setChoice(null)
       toast.success('Calendar connected. Your agent can book appointments.')
     },
-    onError: () => toast.error('Could not save that calendar. Try again.'),
   })
 
   const disconnect = useMutation({
-    mutationFn: () => client.admin.calendar.$delete().then(ensureOk),
+    mutationFn: () => parseResponse(client.admin.calendar.$delete()),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: keys.settings })
-      await qc.invalidateQueries({ queryKey: keys.calendarList })
+      await refresh()
       setOpen(null)
       toast.success('Calendar disconnected')
     },
-    onError: () => toast.error('Could not disconnect. Try again.'),
   })
 
-  /** Both calls return an account whose `externalVerificationRedirectURL` is the
-   *  consent screen; navigating there is this function's job. */
-  async function grantAccess() {
-    if (!user) return
-    setGranting(true)
-    try {
-      const redirectUrl = `${window.location.origin}/sso-callback?returnTo=/settings?tab=connections`
-      const scopes = ['https://www.googleapis.com/auth/calendar']
-      const google = user.externalAccounts.find((a) => a.provider === 'google')
-      const account = google
-        ? await google.reauthorize({ additionalScopes: scopes, redirectUrl })
-        : await user.createExternalAccount({
-            strategy: 'oauth_google',
-            redirectUrl,
-            additionalScopes: scopes,
-          })
-      const next = account.verification?.externalVerificationRedirectURL
-      if (!next) {
-        toast.error('Google did not return a consent link. Try again.')
-        setGranting(false)
-        return
-      }
-      window.location.href = next.href
-    } catch {
-      toast.error('Could not open Google. Try again.')
-      setGranting(false)
-    }
-  }
-
-  const calendars = data?.calendars ?? []
-  const selected = calendars.find((c) => c.id === choice)
+  /** Consent is asked for every time, since only then does Google send lasting access. */
+  const openGoogle = useMutation({
+    mutationFn: () =>
+      authClient.linkSocial({
+        provider: 'google',
+        scopes: CALENDAR_SCOPES,
+        additionalParams: { access_type: 'offline', prompt: 'select_account consent' },
+        callbackURL: CALENDAR_DRAWER,
+        errorCallbackURL: CALENDAR_DRAWER,
+        fetchOptions: { throw: true },
+      }),
+  })
+  const openingGoogle = openGoogle.isPending || openGoogle.isSuccess
 
   return (
     <div>
@@ -165,13 +152,15 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
           icon={Calendar}
           title="Google Calendar"
           description={
-            calendarId
-              ? 'Where your agent checks free time and writes appointments.'
-              : 'Connect one so your agent can check times and book.'
+            broken
+              ? "Your agent can't reach this calendar any more, so it can't book."
+              : calendarChosen
+                ? 'Where your agent checks free time and writes appointments.'
+                : 'Connect one so your agent can check times and book.'
           }
-          connected={!!calendarId}
+          connected={!!connected}
           onOpen={() => setOpen('calendar')}
-          actionLabel={calendarId ? 'Manage' : 'Connect'}
+          actionLabel={calendarChosen && !broken ? 'Manage' : 'Connect'}
         />
       </Section>
 
@@ -219,87 +208,112 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
           <SheetHeader>
             <SheetTitle>Google Calendar</SheetTitle>
             <SheetDescription>
-              {calendarId ? `Writing to ${calendarName ?? calendarId}` : 'Not connected'}
+              {connected ? `Writing to ${connected.name}` : 'Not connected'}
             </SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-3">
-            {isLoading ? (
+            {params.has('error') && !connected && (
+              <p role="alert" className="text-destructive">
+                {authMessage(params.get('error'))}
+              </p>
+            )}
+            {broken && (
+              <p className="text-foreground">
+                Google no longer lets your agent into the calendar you chose. Connect it
+                again to go on booking.
+              </p>
+            )}
+
+            {calendar.isPending ? (
               <Skeleton className="h-8 w-full" />
-            ) : !data?.connected ? (
+            ) : !calendar.data ? (
               <>
                 <p className="text-muted-foreground">
-                  Give your agent access to Google Calendar, then pick which calendar
-                  holds your appointments.
-                </p>
-                <Button onClick={grantAccess} disabled={granting} className="self-start">
-                  <Calendar />
-                  {granting ? 'Opening Google' : 'Connect Google Calendar'}
-                </Button>
-              </>
-            ) : calendars.length === 0 ? (
-              <>
-                <p className="text-muted-foreground">
-                  This Google account has no calendar you can add events to. Create one in
-                  Google Calendar, then check again.
+                  Google Calendar isn't answering. Try again in a moment.
                 </p>
                 <Button
                   variant="outline"
                   className="self-start"
-                  onClick={() => qc.invalidateQueries({ queryKey: keys.calendarList })}
+                  onClick={() => calendar.refetch()}
                 >
-                  Check again
+                  Try again
                 </Button>
               </>
             ) : (
               <>
-                <SubRow
-                  title="Calendar"
-                  description="Where your agent writes appointments."
-                >
-                  <Select
-                    value={choice ?? calendarId ?? ''}
-                    onValueChange={(v) => setChoice(v ?? null)}
+                {calendars.length > 0 && (
+                  <SubRow
+                    title="Calendar"
+                    description="Where your agent writes appointments."
                   >
-                    <SelectTrigger className="w-field-md">
-                      {/* Base UI renders the value rather than the label without
-                          this. A calendar id is not a name. */}
-                      <SelectValue placeholder="Pick a calendar">
-                        {(value) =>
-                          calendars.find((c) => c.id === value)?.summary ??
-                          'Pick a calendar'
+                    <Select
+                      value={choice ?? connectedKey ?? ''}
+                      onValueChange={(value) => setChoice(value ?? null)}
+                    >
+                      <SelectTrigger className="w-field-md">
+                        {/* Base UI renders the value rather than the label without this. */}
+                        <SelectValue placeholder="Pick a calendar">
+                          {(value) =>
+                            calendars.find((option) => optionKey(option) === value)
+                              ?.name ?? 'Pick a calendar'
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {calendars.map((option) => (
+                          <SelectItem key={optionKey(option)} value={optionKey(option)}>
+                            {option.name}
+                            {option.primary ? ' (main)' : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </SubRow>
+                )}
+                {signInOptions?.googleConfigured === false ? (
+                  <p className="text-muted-foreground">
+                    Google isn't set up on this server yet. The person who runs it can add
+                    it.
+                  </p>
+                ) : (
+                  <Button
+                    variant={calendars.length > 0 ? 'outline' : 'default'}
+                    className="self-start"
+                    onClick={() => openGoogle.mutate()}
+                    disabled={openingGoogle}
+                  >
+                    <Calendar />
+                    {openingGoogle
+                      ? 'Opening Google'
+                      : calendars.length > 0
+                        ? 'Use another Google account'
+                        : 'Connect Google Calendar'}
+                  </Button>
+                )}
+                {(calendarChosen || calendars.length > 0) && (
+                  <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setConfirmDisconnect(true)}
+                      disabled={!calendarChosen || disconnect.isPending}
+                    >
+                      Disconnect
+                    </Button>
+                    {calendars.length > 0 && (
+                      <Button
+                        size="sm"
+                        onClick={() => selected && selectCalendar.mutate(selected)}
+                        disabled={
+                          !selected || choice === connectedKey || selectCalendar.isPending
                         }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {calendars.map((cal) => (
-                        <SelectItem key={cal.id} value={cal.id}>
-                          {cal.summary}
-                          {cal.primary ? ' (main)' : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </SubRow>
-                <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setConfirmDisconnect(true)}
-                    disabled={!calendarId || disconnect.isPending}
-                  >
-                    Disconnect
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => selected && selectCalendar.mutate(selected)}
-                    disabled={
-                      !selected || selected.id === calendarId || selectCalendar.isPending
-                    }
-                  >
-                    {selectCalendar.isPending ? 'Saving' : 'Use this calendar'}
-                  </Button>
-                </div>
+                      >
+                        {selectCalendar.isPending ? 'Saving' : 'Use this calendar'}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>

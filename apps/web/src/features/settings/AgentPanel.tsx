@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { toast } from 'sonner'
 import { disclosureFor, type AgentProfile } from '@receptionist/shared'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/client'
-import { keys, ensureOk } from '@/lib/queries'
+import { keys } from '@/lib/queries'
 import type { AppSettings } from '@/lib/api-types'
 import { Section, Row } from './SettingsList'
 import { SaveBar } from './SaveBar'
@@ -60,29 +61,25 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
 
   const save = useMutation({
     mutationFn: () =>
-      client.admin.settings.$patch({ json: { agent: form } }).then(ensureOk),
+      parseResponse(client.admin.settings.$patch({ json: { agent: form } })),
     onSuccess: async () => {
       expectReseed()
       await qc.invalidateQueries({ queryKey: keys.settings })
       toast.success('Agent saved')
     },
-    onError: () => toast.error('Could not save. Try again.'),
   })
 
   /* A single boolean, valid on its own, so it commits when it moves. */
   const saveRecording = useMutation({
     mutationFn: (next: boolean) =>
-      client.admin.settings
-        .$patch({ json: { business: { recordCalls: next } } })
-        .then(ensureOk),
+      parseResponse(
+        client.admin.settings.$patch({ json: { business: { recordCalls: next } } }),
+      ),
     onSuccess: (_data, next) => {
       qc.invalidateQueries({ queryKey: keys.settings })
       toast.success(next ? 'Calls are recorded' : 'Calls are no longer recorded')
     },
-    onError: (_err, next) => {
-      setRecordCalls(!next)
-      toast.error('Could not change that. Try again.')
-    },
+    onError: (_err, next) => setRecordCalls(!next),
   })
 
   /* The same value the agent derives, so the dashboard cannot preview a wording

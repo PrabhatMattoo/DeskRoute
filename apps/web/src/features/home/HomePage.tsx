@@ -1,10 +1,11 @@
-import { useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
+import { useSearchParams } from 'react-router'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 import { client } from '@/lib/client'
-import { keys, fetchers, ensureOk } from '@/lib/queries'
+import { calendarQuery, keys, fetchers } from '@/lib/queries'
 import { usePageReady } from '@/hooks/usePageData'
 import { formatPhone } from '@/lib/formatters'
 import type { Period } from '@/lib/types'
@@ -33,11 +34,8 @@ function HomeSkeleton() {
   )
 }
 
-/**
- * What happened while you were out, and what still needs you. Settings and
- * metrics are fetched here, so the page paints once rather than in three stages.
- */
-export default function HomePage() {
+/** Settings and metrics are fetched together, so the page paints once rather than in stages. */
+export function HomePage() {
   const [params] = useSearchParams()
   const qc = useQueryClient()
   const raw = params.get('period')
@@ -50,11 +48,13 @@ export default function HomePage() {
     ],
   })
 
+  const { data: calendar } = useQuery(calendarQuery)
+
   const dismiss = useMutation({
     mutationFn: () =>
-      client.admin.settings
-        .$patch({ json: { setup: { checklistDismissed: true } } })
-        .then(ensureOk),
+      parseResponse(
+        client.admin.settings.$patch({ json: { setup: { checklistDismissed: true } } }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.settings }),
   })
 
@@ -66,7 +66,7 @@ export default function HomePage() {
 
   const s = settings.data!
   const m = metrics.data!
-  const items = setupItems(s)
+  const items = setupItems(s, calendar)
   const outstanding = items.some((i) => !i.done)
   // An agent with no calls at all, ever — not a filtered view that happens to be
   // empty, which the period pills can produce on any day.

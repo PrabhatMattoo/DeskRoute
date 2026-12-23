@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { parseResponse } from 'hono/client'
 import { Check, Search, X } from 'lucide-react'
-import type { AvailableNumber } from '@receptionist/shared'
 import { client } from '@/lib/client'
-import { ApiError, fail } from '@/lib/queries'
+import { failureMessage } from '@/lib/request-failure'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,43 +22,39 @@ export function NumberSearch({
   onSelect: (e164: string) => void
 }) {
   const [areaCode, setAreaCode] = useState('')
-  const [numbers, setNumbers] = useState<AvailableNumber[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [searched, setSearched] = useState('')
 
   // Three digits or nothing: LiveKit answers a partial code with an opaque 400
   // rather than an empty list, so a half-typed one must not be sent.
   const searchable = areaCode.length === 0 || areaCode.length === 3
 
-  const search = useCallback(async (code: string) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await client.onboarding.phone.search.$get({
-        query: code ? { areaCode: code } : {},
-      })
-      if (!res.ok) return fail(res)
-      const data = await res.json()
-      setNumbers(data)
-      if (data.length === 0) {
-        setError(
-          code
-            ? `No numbers free in ${code}. Try another area code, or leave it blank.`
-            : 'No numbers are available right now.',
-        )
-      }
-    } catch (err: unknown) {
-      const message = err instanceof ApiError ? err.info : undefined
-      setError(message ?? 'Could not reach the number list. Try again.')
-      setNumbers([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const {
+    data: numbers = [],
+    isFetching: loading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['available-numbers', searched],
+    queryFn: () =>
+      parseResponse(
+        client.onboarding.phone.search.$get({
+          query: searched ? { areaCode: searched } : {},
+        }),
+      ),
+    // Somebody else can take a number at any moment.
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    throwOnError: false,
+  })
 
-  useEffect(() => {
-    void search('')
-  }, [search])
+  function search(code: string) {
+    if (code === searched) void refetch()
+    else setSearched(code)
+  }
+
+  const nothingFree = searched
+    ? `No numbers are free in ${searched}. Try another area code, or leave it blank.`
+    : 'No numbers are available right now.'
 
   return (
     <div className="flex flex-col gap-4">
@@ -79,7 +76,7 @@ export function NumberSearch({
               value={areaCode}
               onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, '').slice(0, 3))}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && searchable) void search(areaCode)
+                if (e.key === 'Enter' && searchable) search(areaCode)
               }}
             />
             {areaCode && (
@@ -90,7 +87,7 @@ export function NumberSearch({
                 className="absolute top-0.5 right-0.5"
                 onClick={() => {
                   setAreaCode('')
-                  void search('')
+                  search('')
                 }}
               >
                 <X />
@@ -99,7 +96,7 @@ export function NumberSearch({
           </span>
           <Button
             variant="outline"
-            onClick={() => void search(areaCode)}
+            onClick={() => search(areaCode)}
             disabled={loading || !searchable}
           >
             Search
@@ -118,12 +115,14 @@ export function NumberSearch({
             <Skeleton key={i} className="h-12 w-full rounded-xl" />
           ))}
         </div>
-      ) : error ? (
-        <p className="py-2 text-muted-foreground">{error}</p>
+      ) : error || numbers.length === 0 ? (
+        <p className="py-2 text-muted-foreground">
+          {error ? failureMessage(error) : nothingFree}
+        </p>
       ) : (
         <>
           <p className="text-muted-foreground">
-            {numbers.length} available{areaCode && ` in ${areaCode}`}.
+            {numbers.length} available{searched && ` in ${searched}`}.
           </p>
           <ul className="rounded-xl bg-card shadow-control">
             {numbers.map((n) => {

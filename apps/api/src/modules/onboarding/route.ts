@@ -1,52 +1,42 @@
 import { Hono } from "hono";
+import { ApiError } from "@receptionist/core/api-error.js";
 import {
   createAgent,
   addPhoneNumber,
-  resolveAgentByClerkUserId,
+  getAgentByOwner,
 } from "@receptionist/core/repositories/agents.js";
-import {
-  replaceServices,
-  DuplicateServiceName,
-} from "@receptionist/core/repositories/services.js";
+import { replaceServices } from "@receptionist/core/repositories/services.js";
 import {
   searchPhoneNumbers,
   purchasePhoneNumber,
   releasePhoneNumber,
-  InvalidAreaCode,
 } from "@receptionist/core/providers/telephony.js";
 import type { UserEnv } from "../../types.js";
-import { clerkAuth, requireUser } from "../../middleware/auth.js";
 import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.js";
 import { body, query } from "../../validate.js";
 
 export const onboarding = new Hono<UserEnv>()
-  .use("*", clerkAuth, requireUser)
   /** Outside requireAgent, which 404s exactly when the answer is no. */
-  .get("/session", async (c) => {
-    return c.json({ onboarded: !!(await resolveAgentByClerkUserId(c.get("userId"))) });
-  })
-  .get("/phone/search", query(areaCodeQuerySchema), async (c) => {
-    try {
-      return c.json(await searchPhoneNumbers(c.req.valid("query").areaCode));
-    } catch (err) {
-      if (err instanceof InvalidAreaCode) return c.json({ message: err.message }, 400);
-      throw err;
-    }
-  })
+  .get("/session", async (c) =>
+    c.json({ onboarded: (await getAgentByOwner(c.get("userId"))) !== null }),
+  )
+  .get("/phone/search", query(areaCodeQuerySchema), async (c) =>
+    c.json(await searchPhoneNumbers(c.req.valid("query").areaCode)),
+  )
   .post("/", body(onboardingCreateSchema), async (c) => {
-    const userId = c.get("userId");
+    const ownerId = c.get("userId");
     const { phoneNumber, services, name, agentProfile, ...agentData } =
       c.req.valid("json");
 
     // Checked before the purchase, so a double submit cannot cost a number.
-    if (await resolveAgentByClerkUserId(userId)) {
-      return c.json({ message: "This account already has a business set up." }, 409);
+    if (await getAgentByOwner(ownerId)) {
+      throw new ApiError(409, "This account already has a business set up.");
     }
 
     const purchased = await purchasePhoneNumber(phoneNumber);
     try {
       const agent = await createAgent({
-        clerkUserId: userId,
+        ownerId,
         businessName: name,
         personaName: agentProfile?.name,
         greeting: agentProfile?.greeting,
@@ -60,14 +50,11 @@ export const onboarding = new Hono<UserEnv>()
         provider: "livekit",
       });
       if (services.length > 0) await replaceServices(agent.id, services);
-    } catch (dbErr) {
+    } catch (err) {
       await releasePhoneNumber(purchased.e164_format).catch((e: unknown) =>
         console.error("[onboarding] rollback release failed:", e),
       );
-      if (dbErr instanceof DuplicateServiceName) {
-        return c.json({ message: dbErr.message }, 409);
-      }
-      throw dbErr;
+      throw err;
     }
 
     return c.json({ ok: true });

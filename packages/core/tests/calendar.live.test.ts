@@ -3,12 +3,12 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import type { BookingPolicy, BusinessHours } from "@receptionist/shared";
 import { closeDb, db } from "../src/db/client.js";
 import { agents } from "../src/db/schema.js";
-import { getGoogleOAuthToken } from "../src/providers/googleAuth.js";
+import { getGoogleAccessToken } from "../src/providers/google-access.js";
 import {
   createCalendarEvent,
   deleteCalendarEvent,
   fetchBusyRanges,
-  listCalendars,
+  listOwnedCalendars,
 } from "../src/providers/calendar.js";
 import {
   addDays,
@@ -64,14 +64,15 @@ async function resolveContext(): Promise<{ ctx: LiveContext | null; reason?: str
       businessHours: agents.businessHours,
       minNoticeMinutes: agents.minNoticeMinutes,
       maxAdvanceDays: agents.maxAdvanceDays,
-      clerkUserId: agents.clerkUserId,
+      ownerId: agents.ownerId,
+      calendarAccountId: agents.calendarAccountId,
       calendarExternalId: agents.calendarExternalId,
     })
     .from(agents)
     .where(
       override
         ? eq(agents.id, override)
-        : and(isNotNull(agents.calendarExternalId), isNotNull(agents.clerkUserId)),
+        : and(isNotNull(agents.calendarExternalId), isNotNull(agents.calendarAccountId)),
     )
     .limit(1);
 
@@ -84,11 +85,11 @@ async function resolveContext(): Promise<{ ctx: LiveContext | null; reason?: str
         : "no agent has a connected calendar — connect one in Settings → Business first",
     };
   }
-  if (!agent.calendarExternalId || !agent.clerkUserId) {
+  if (!agent.calendarExternalId || !agent.calendarAccountId) {
     return { ctx: null, reason: `agent ${agent.id} has no connected calendar` };
   }
 
-  const token = await getGoogleOAuthToken(agent.clerkUserId);
+  const token = await getGoogleAccessToken(agent.ownerId, agent.calendarAccountId);
   if (!token) {
     return {
       ctx: null,
@@ -139,12 +140,10 @@ afterAll(async () => {
 describe.skipIf(ctx === null)("Google Calendar, for real", () => {
   const live = ctx as LiveContext;
 
-  it("still lists the calendar the agent chose, as writable", async () => {
-    // Filtered to writers, so a calendar deleted or un-shared after being chosen
-    // fails here rather than at the first booking.
-    const calendars = await listCalendars(live.token);
+  it("still lists the calendar the agent chose, as one the account owns", async () => {
+    const calendars = await listOwnedCalendars(live.token);
 
-    expect(calendars.map((c) => c.id)).toContain(live.calendarId);
+    expect(calendars?.map((calendar) => calendar.id)).toContain(live.calendarId);
   });
 
   it("reserves the padded block, so buffers are not offered to the next caller", async () => {

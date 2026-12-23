@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FilterPills } from '@/components/ui/filter-pills'
@@ -25,7 +25,7 @@ function isPanelId(v: string | null): v is PanelId {
   return PANELS.some((p) => p.id === v)
 }
 
-export default function SettingsPage() {
+export function SettingsPage() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('tab')
   const panel: PanelId = isPanelId(raw) ? raw : 'business'

@@ -7,7 +7,12 @@ import { z } from "zod";
 
 /** Sanity rails on what a request can carry, not product limits. */
 const capped = (characters: number) =>
-  z.string().max(characters, `Use ${characters} characters or fewer.`);
+  z
+    .string()
+    .max(
+      characters,
+      `That text is over ${characters.toLocaleString("en-US")} characters. Shorten it.`,
+    );
 
 /** A name, a label, a price or an identifier. */
 export const shortText = capped(200);
@@ -15,15 +20,24 @@ export const shortText = capped(200);
 /** Something written in sentences. */
 export const longText = capped(2000);
 
+/** One message for both ends, so the person reads the whole range at once. */
+const whole = (least: number, most: number, message: string) =>
+  z.number().int(message).min(least, message).max(most, message);
+
+const EXTRA_TIME = "Extra time can be up to 480 minutes.";
+
 export const serviceDraftSchema = z.object({
-  name: shortText.trim().min(1, "A service needs a name"),
+  name: shortText.trim().min(1, "Give the service a name."),
   price: shortText.default(""),
   description: longText.optional(),
-  // Upper bound is a sanity rail, not a product limit: a full day is 1440
-  // minutes, and anything longer is a typo rather than an appointment.
-  durationMinutes: z.number().int().min(5).max(1440).default(60),
-  bufferBeforeMinutes: z.number().int().min(0).max(480).default(0),
-  bufferAfterMinutes: z.number().int().min(0).max(480).default(0),
+  // A full day. Anything longer is a typo rather than an appointment.
+  durationMinutes: whole(
+    5,
+    1440,
+    "An appointment lasts between 5 and 1,440 minutes.",
+  ).default(60),
+  bufferBeforeMinutes: whole(0, 480, EXTRA_TIME).default(0),
+  bufferAfterMinutes: whole(0, 480, EXTRA_TIME).default(0),
   requiredResources: z.array(shortText).max(20).default([]),
 });
 
@@ -41,7 +55,7 @@ export type Weekday = (typeof WEEKDAYS)[number];
 
 /** 24-hour local wall clock. */
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const timeString = z.string().regex(TIME_RE, "Use a 24-hour time such as 09:00");
+const timeString = z.string().regex(TIME_RE, "Use a 24-hour time such as 09:00.");
 
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -53,7 +67,7 @@ const toMinutes = (hhmm: string) => {
 export const timeIntervalSchema = z
   .object({ start: timeString, end: timeString })
   .refine((i) => toMinutes(i.end) > toMinutes(i.start), {
-    message: "Closing time must be after opening time",
+    message: "Closing time has to be after opening time.",
   });
 
 /** Local wall clock "HH:MM", never UTC, so "we open at 9" survives daylight saving. */
@@ -69,7 +83,7 @@ const dayIntervalsSchema = z
       if (toMinutes(sorted[i]!.start) < toMinutes(sorted[i - 1]!.end)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Opening periods on the same day cannot overlap",
+          message: "Opening periods on the same day can't overlap.",
         });
         return;
       }
@@ -77,7 +91,7 @@ const dayIntervalsSchema = z
   });
 
 export const hoursExceptionSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-25"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-25."),
   intervals: dayIntervalsSchema,
   label: shortText.optional(),
 });
@@ -100,13 +114,12 @@ export type BusinessHours = z.infer<typeof businessHoursSchema>;
 
 export const bookingPolicySchema = z.object({
   // 0 is legitimate — a barbershop happily takes someone walking in now.
-  minNoticeMinutes: z
-    .number()
-    .int()
-    .min(0)
-    .max(60 * 24 * 7)
-    .default(30),
-  maxAdvanceDays: z.number().int().min(1).max(365).default(60),
+  minNoticeMinutes: whole(0, 60 * 24 * 7, "Notice can be up to 10,080 minutes.").default(
+    30,
+  ),
+  maxAdvanceDays: whole(1, 365, "Callers can book between 1 and 365 days ahead.").default(
+    60,
+  ),
 });
 
 /** `minNoticeMinutes` covers the person, not the calendar; padding covers the calendar. */

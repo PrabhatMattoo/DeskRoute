@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { searchPhoneNumbers, InvalidAreaCode } from "./telephony.js";
+import { searchPhoneNumbers } from "./telephony.js";
 
 /** A partial area code is a caller mistake LiveKit reports as an opaque carrier
  *  failure, so the length is checked before the request. */
@@ -20,14 +20,14 @@ const sentBody = () => JSON.parse(fetchMock.mock.calls[0]![1].body as string);
 describe("searchPhoneNumbers", () => {
   it("rejects a one- or two-digit code before it reaches the carrier", async () => {
     for (const bad of ["4", "50"]) {
-      await expect(searchPhoneNumbers(bad)).rejects.toThrow(InvalidAreaCode);
+      await expect(searchPhoneNumbers(bad)).rejects.toMatchObject({ status: 400 });
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("rejects anything that is not three digits", async () => {
     for (const bad of ["abc", "5035", "50a", "+503"]) {
-      await expect(searchPhoneNumbers(bad)).rejects.toThrow(InvalidAreaCode);
+      await expect(searchPhoneNumbers(bad)).rejects.toMatchObject({ status: 400 });
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
