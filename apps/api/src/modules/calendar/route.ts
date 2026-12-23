@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { getAuth } from "@clerk/hono";
 import type { AppEnv } from "../../types.js";
 import { getAgentById, updateAgent } from "@receptionist/core/repositories/agents.js";
 import {
@@ -15,7 +14,7 @@ import { body } from "../../validate.js";
 
 export const calendar = new Hono<AppEnv>()
   .get("/list", async (c) => {
-    const token = await getGoogleOAuthToken(getAuth(c)!.userId!);
+    const token = await getGoogleOAuthToken(c.get("userId"));
     // No token and a sign-in token without calendar scope are the same answer.
     if (!token) return c.json({ connected: false, calendars: [] });
 
@@ -54,6 +53,6 @@ export const calendar = new Hono<AppEnv>()
       calendarPayload: null,
     });
 
-    forgetGoogleOAuthToken(getAuth(c)!.userId!);
+    forgetGoogleOAuthToken(c.get("userId"));
     return c.json({ connected: false });
   });

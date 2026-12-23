@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { clerkMiddleware, getAuth } from "@clerk/hono";
 import {
   createAgent,
   addPhoneNumber,
@@ -15,20 +14,18 @@ import {
   releasePhoneNumber,
   InvalidAreaCode,
 } from "@receptionist/core/providers/telephony.js";
+import type { UserEnv } from "../../types.js";
+import { clerkAuth, requireUser } from "../../middleware/auth.js";
 import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.js";
 import { body, query } from "../../validate.js";
 
-export const onboarding = new Hono()
-  .use("*", clerkMiddleware())
+export const onboarding = new Hono<UserEnv>()
+  .use("*", clerkAuth, requireUser)
   /** Outside requireAgent, which 404s exactly when the answer is no. */
   .get("/session", async (c) => {
-    const auth = getAuth(c);
-    if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
-    return c.json({ onboarded: !!(await resolveAgentByClerkUserId(auth.userId)) });
+    return c.json({ onboarded: !!(await resolveAgentByClerkUserId(c.get("userId"))) });
   })
   .get("/phone/search", query(areaCodeQuerySchema), async (c) => {
-    const auth = getAuth(c);
-    if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
     try {
       return c.json(await searchPhoneNumbers(c.req.valid("query").areaCode));
     } catch (err) {
@@ -37,21 +34,19 @@ export const onboarding = new Hono()
     }
   })
   .post("/", body(onboardingCreateSchema), async (c) => {
-    const auth = getAuth(c);
-    if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
-
+    const userId = c.get("userId");
     const { phoneNumber, services, name, agentProfile, ...agentData } =
       c.req.valid("json");
 
     // Checked before the purchase, so a double submit cannot cost a number.
-    if (await resolveAgentByClerkUserId(auth.userId)) {
+    if (await resolveAgentByClerkUserId(userId)) {
       return c.json({ message: "This account already has a business set up." }, 409);
     }
 
     const purchased = await purchasePhoneNumber(phoneNumber);
     try {
       const agent = await createAgent({
-        clerkUserId: auth.userId,
+        clerkUserId: userId,
         businessName: name,
         personaName: agentProfile?.name,
         greeting: agentProfile?.greeting,

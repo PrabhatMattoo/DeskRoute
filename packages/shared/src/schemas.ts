@@ -5,16 +5,26 @@ import { z } from "zod";
  * reads the type `z.infer` derives from it, and the defaults come out of it too.
  */
 
+/** Sanity rails on what a request can carry, not product limits. */
+const capped = (characters: number) =>
+  z.string().max(characters, `Use ${characters} characters or fewer.`);
+
+/** A name, a label, a price or an identifier. */
+export const shortText = capped(200);
+
+/** Something written in sentences. */
+export const longText = capped(2000);
+
 export const serviceDraftSchema = z.object({
-  name: z.string().trim().min(1, "A service needs a name"),
-  price: z.string().default(""),
-  description: z.string().optional(),
+  name: shortText.trim().min(1, "A service needs a name"),
+  price: shortText.default(""),
+  description: longText.optional(),
   // Upper bound is a sanity rail, not a product limit: a full day is 1440
   // minutes, and anything longer is a typo rather than an appointment.
   durationMinutes: z.number().int().min(5).max(1440).default(60),
   bufferBeforeMinutes: z.number().int().min(0).max(480).default(0),
   bufferAfterMinutes: z.number().int().min(0).max(480).default(0),
-  requiredResources: z.array(z.string()).default([]),
+  requiredResources: z.array(shortText).max(20).default([]),
 });
 
 export const serviceSchema = serviceDraftSchema.extend({ id: z.string().uuid() });
@@ -50,23 +60,26 @@ export const timeIntervalSchema = z
 export type TimeInterval = z.infer<typeof timeIntervalSchema>;
 
 /** Overlaps are rejected rather than merged, because merging hides the mistake. */
-const dayIntervalsSchema = z.array(timeIntervalSchema).superRefine((intervals, ctx) => {
-  const sorted = [...intervals].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
-  for (let i = 1; i < sorted.length; i++) {
-    if (toMinutes(sorted[i]!.start) < toMinutes(sorted[i - 1]!.end)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Opening periods on the same day cannot overlap",
-      });
-      return;
+const dayIntervalsSchema = z
+  .array(timeIntervalSchema)
+  .max(24)
+  .superRefine((intervals, ctx) => {
+    const sorted = [...intervals].sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+    for (let i = 1; i < sorted.length; i++) {
+      if (toMinutes(sorted[i]!.start) < toMinutes(sorted[i - 1]!.end)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Opening periods on the same day cannot overlap",
+        });
+        return;
+      }
     }
-  }
-});
+  });
 
 export const hoursExceptionSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-25"),
   intervals: dayIntervalsSchema,
-  label: z.string().optional(),
+  label: shortText.optional(),
 });
 
 /** Replaces the weekly pattern for one date. Empty `intervals` means shut all day. */
@@ -79,7 +92,7 @@ export const businessHoursSchema = z.object({
       typeof dayIntervalsSchema
     >,
   ),
-  exceptions: z.array(hoursExceptionSchema).default([]),
+  exceptions: z.array(hoursExceptionSchema).max(400).default([]),
 });
 
 /** Several intervals per day, because a lunch closure is two and not one. */
@@ -117,10 +130,10 @@ export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
 };
 
 export const agentProfileSchema = z.object({
-  name: z.string(),
-  greeting: z.string(),
-  farewell: z.string(),
-  fallback: z.string(),
+  name: shortText,
+  greeting: longText,
+  farewell: longText,
+  fallback: longText,
 });
 
 /** The phrases an owner controls. There is no hold phrase: speech is a queue. */

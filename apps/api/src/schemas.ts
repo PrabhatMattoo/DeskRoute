@@ -4,7 +4,9 @@ import {
   agentSetupSchema,
   bookingPolicySchema,
   businessHoursSchema,
+  longText,
   serviceDraftSchema,
+  shortText,
 } from "@receptionist/shared";
 
 /**
@@ -16,7 +18,7 @@ import {
  * Checked against what this Node build knows: `buildSystemPrompt` formats every
  * date with it, and an unknown zone throws inside `session.start()`.
  */
-const ianaTimezone = z.string().refine(
+const ianaTimezone = shortText.refine(
   (tz) => {
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -33,10 +35,10 @@ export const serviceUpdateSchema = serviceDraftSchema.partial();
 export const updateSettingsSchema = z.object({
   business: z
     .object({
-      name: z.string().optional(),
-      industry: z.string().optional(),
+      name: shortText.optional(),
+      industry: shortText.optional(),
       timezone: ianaTimezone.optional(),
-      description: z.string().optional(),
+      description: longText.optional(),
       businessHours: businessHoursSchema.optional(),
       bookingPolicy: bookingPolicySchema.optional(),
       recordCalls: z.boolean().optional(),
@@ -51,27 +53,27 @@ export const updateSettingsSchema = z.object({
 /** What it takes to answer a phone. Services and description belong to the
  *  setup checklist, and are accepted here for an import that sends them. */
 export const onboardingCreateSchema = z.object({
-  name: z.string().min(1),
-  industry: z.string(),
-  description: z.string().default(""),
-  services: z.array(serviceDraftSchema).default([]),
+  name: shortText.min(1),
+  industry: shortText,
+  description: longText.default(""),
+  services: z.array(serviceDraftSchema).max(100).default([]),
   timezone: ianaTimezone.default("UTC"),
   agentProfile: agentProfileSchema.optional(),
-  phoneNumber: z.string().min(1),
+  phoneNumber: shortText.min(1),
 });
 
 export const escalationResolveSchema = z.object({
-  answer: z.string().min(1, "answer is required"),
+  answer: longText.min(1, "answer is required"),
 });
 
 export const phoneProvisionSchema = z.object({
-  phoneNumber: z.string().min(1, "phoneNumber is required"),
+  phoneNumber: shortText.min(1, "phoneNumber is required"),
 });
 
 export const calendarSelectSchema = z.object({
-  calendarId: z.string().min(1, "calendarId is required"),
-  summary: z.string().min(1),
-  timeZone: z.string().optional(),
+  calendarId: shortText.min(1, "calendarId is required"),
+  summary: shortText.min(1),
+  timeZone: shortText.optional(),
 });
 
 /* Query schemas. Each falls back to its default rather than rejecting, since the
@@ -91,5 +93,5 @@ export const escalationsQuerySchema = z.object({
 });
 
 export const areaCodeQuerySchema = z.object({
-  areaCode: z.string().optional(),
+  areaCode: shortText.optional(),
 });

@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { z } from "zod";
 import { createApp } from "./app.js";
+import { body } from "./validate.js";
 
 /**
  * CORS is an allowlist. A wildcard origin lets any page on the internet drive
@@ -71,5 +73,35 @@ describe("CORS", () => {
       },
     });
     expect(res.headers.get("access-control-allow-origin")).not.toBe("*");
+  });
+});
+
+describe("an unexpected error", () => {
+  it("never reaches the browser as its own message", async () => {
+    const app = createApp({ allowedOrigins: [] });
+    app.get("/broken", () => {
+      throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await app.request("/broken");
+
+    expect(res.status).toBe(500);
+    expect(await res.text()).not.toContain("ECONNREFUSED");
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+
+  it("keeps the status of a body that is not JSON", async () => {
+    const app = createApp({ allowedOrigins: [] });
+    app.post("/echo", body(z.object({})), (c) => c.body(null, 204));
+
+    const res = await app.request("/echo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    });
+
+    expect(res.status).toBe(400);
   });
 });
