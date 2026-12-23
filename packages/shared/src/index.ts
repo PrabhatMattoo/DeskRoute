@@ -7,8 +7,8 @@ export type EscalationStatus = "pending" | "resolved";
 export type AppointmentStatus = "requested" | "confirmed" | "cancelled";
 
 /**
- * Plays before the owner's greeting and is not editable. California AB 2905 and
- * SB 243 require it before any substantive interaction, at $500 per call.
+ * Plays before the owner's greeting and is not editable, so every caller knows
+ * they are speaking to an AI.
  */
 export const AI_DISCLOSURE_RECORDED =
   "Just so you know, you're speaking with an AI assistant, and this call is recorded.";

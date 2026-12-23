@@ -8,10 +8,7 @@ import {
   disclosureFor,
 } from "./greeting.js";
 
-/**
- * Cheap tests guarding $500 per call in California. Recording is the only
- * negotiable half of the sentence; the AI half never is.
- */
+/** Recording is the only negotiable half of the sentence; the AI half never is. */
 describe("buildGreeting", () => {
   it("puts the disclosure before the agent's own words", () => {
     const { text } = buildGreeting("Thanks for calling Bonanza Salon!", true);

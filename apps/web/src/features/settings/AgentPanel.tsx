@@ -94,7 +94,7 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
     <div>
       <Section
         title="Before your greeting"
-        lede="Your agent says the disclosure on every call. The law fixes the wording."
+        lede="Your agent says this first on every call. The wording is fixed."
       >
         <li className="p-4">
           <p className="leading-relaxed text-foreground">&ldquo;{disclosure}&rdquo;</p>

@@ -17,20 +17,23 @@ export const metrics = new Hono<AppEnv>().get(
   query(metricsQuerySchema),
   async (c) => {
     const agentId = c.get("agentId");
-    const since = periodStart(c.req.valid("query").period);
+    const agent = await getHoursAndZone(agentId);
+    if (!agent) return c.json({ error: "Agent not found" }, 404);
+    const since = periodStart(c.req.valid("query").period, agent.timezone);
 
-    const [totalCalls, confirmedBookings, pendingEscalations, abandonedCalls, agent] =
-      await Promise.all([
-        countCalls(agentId, since),
-        countConfirmedBookings(agentId, since),
-        countPendingEscalations(agentId),
-        countAbandonedCalls(agentId, since),
-        getHoursAndZone(agentId),
-      ]);
-
-    const afterHoursCalls = agent
-      ? await countAfterHoursCalls(agentId, since, agent.businessHours, agent.timezone)
-      : 0;
+    const [
+      totalCalls,
+      confirmedBookings,
+      pendingEscalations,
+      abandonedCalls,
+      afterHoursCalls,
+    ] = await Promise.all([
+      countCalls(agentId, since),
+      countConfirmedBookings(agentId, since),
+      countPendingEscalations(agentId),
+      countAbandonedCalls(agentId, since),
+      countAfterHoursCalls(agentId, since, agent.businessHours, agent.timezone),
+    ]);
 
     return c.json({
       totalCalls,
