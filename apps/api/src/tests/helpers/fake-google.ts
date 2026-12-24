@@ -2,8 +2,8 @@ import { onTestFinished, vi } from "vitest";
 
 type Event = {
   summary: string;
-  start: { dateTime: string };
-  end: { dateTime: string };
+  start: { dateTime: string; timeZone?: string };
+  end: { dateTime: string; timeZone?: string };
 };
 
 /** The calendar the fake account owns. */

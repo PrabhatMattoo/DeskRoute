@@ -10,7 +10,13 @@ describe("a logged error", () => {
     fakeGoogle().down.add("write");
     const err: unknown = await createCalendarEvent(
       { token: "renewed", id: "calendar" },
-      { summary: "Colour — Dana", description: "", start: new Date(), end: new Date() },
+      {
+        summary: "Colour — Dana",
+        description: "",
+        start: new Date(),
+        end: new Date(),
+        timeZone: "UTC",
+      },
     ).catch((thrown: unknown) => thrown);
 
     expect(describeError(err)).toMatchObject({ status: 503 });

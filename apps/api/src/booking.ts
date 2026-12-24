@@ -5,6 +5,7 @@ import {
   cancelAppointment,
   createAppointment,
   getAppointmentById,
+  listHeldBlocks,
   releaseToRequested,
 } from "./repositories/appointments.ts";
 import {
@@ -40,16 +41,16 @@ async function openCalendar(business: Business): Promise<OpenCalendar | null> {
   return token ? { token, id: calendarExternalId } : null;
 }
 
-const isOpenDay = (business: Business, date: string | null) =>
-  date === null || isOpenOn(business.businessHours, date);
-
 export async function findTimes(
   business: Business,
   service: Service,
   asked: { date: string | null; partOfDay: PartOfDay | null },
   now = new Date(),
 ) {
-  const closed = !isOpenDay(business, asked.date);
+  if (asked.date && asked.date < localDateIso(now, business.timezone)) {
+    return { status: "past", closed: false, times: [] } as const;
+  }
+  const closed = asked.date !== null && !isOpenOn(business.businessHours, asked.date);
   const calendar = await openCalendar(business);
   if (!calendar) return { status: "no-calendar", closed, times: [] } as const;
 
@@ -68,8 +69,14 @@ export async function findTimes(
   const last = candidates.at(-1);
   if (!first || !last) return { status: "none-open", closed, times: [] } as const;
 
-  const busy = await fetchBusyRanges(calendar, first.blockStart, last.blockEnd);
-  const times = filterByBusy(candidates, busy)
+  // Both are asked, since a time is offered only when both would let it be booked. They differ
+  // while Google catches up with a booking, and after the owner deletes an event by hand.
+  const window = [first.blockStart, last.blockEnd] as const;
+  const busy = await Promise.all([
+    fetchBusyRanges(calendar, ...window),
+    listHeldBlocks(business.id, ...window),
+  ]);
+  const times = filterByBusy(candidates, busy.flat())
     .slice(0, MAX_TIMES_OFFERED)
     .map((slot) => slot.start);
   return { status: times.length > 0 ? "offered" : "full", closed, times } as const;
@@ -92,7 +99,7 @@ export async function book(
 ): Promise<BookingAnswer> {
   // The agent makes the id, so a request sent again after a lost answer books once.
   const earlier = await getAppointmentById(business.id, request.id);
-  if (earlier) return earlier.status === "confirmed" ? "confirmed" : "requested";
+  if (earlier) return earlier.status === "cancelled" ? "not-offered" : earlier.status;
 
   // Without the minimum notice, which would refuse a time offered a few minutes ago.
   const slot = generateCandidateSlots({
@@ -156,6 +163,7 @@ export async function book(
       }`,
       start: slot.blockStart,
       end: slot.blockEnd,
+      timeZone: business.timezone,
       description: `Booked by the AI receptionist${padded ? ", with setup and cleanup time" : ""}`,
     });
     await attachExternalEvent(business.id, claimed.id, eventId);

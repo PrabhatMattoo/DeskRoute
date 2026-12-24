@@ -1,14 +1,7 @@
 import { fileURLToPath } from "node:url";
-import {
-  ServerOptions,
-  cli,
-  defineAgent,
-  log,
-  voice,
-  type JobContext,
-} from "@livekit/agents";
-import { parseResponse } from "hono/client";
+import { ServerOptions, cli, defineAgent, voice, type JobContext } from "@livekit/agents";
 import { openCall } from "./api.ts";
+import { log } from "./log.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
 import { startCall, type Call } from "./receptionist/call.ts";
 import { endCall } from "./session/end-call.ts";
@@ -18,6 +11,8 @@ import { whoIsCalling } from "./session/who-is-calling.ts";
 
 const CANNOT_ANSWER =
   "We can't take your call right now. Please call back in a few minutes.";
+
+const SAY_AGAIN = "I'm having trouble on my side. Could you say that again?";
 
 /** LiveKit gives each call a process of its own, so this holds one call. */
 type LiveCall = {
@@ -44,7 +39,7 @@ async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise
 }
 
 /** A reply is scheduled, allowed and then spoken. Each failure sounds like silence, so these events name it. */
-function logSpeech(session: voice.AgentSession, call: Call): void {
+function followSpeech(session: voice.AgentSession, call: Call): void {
   session.on(voice.AgentSessionEventTypes.SpeechCreated, ({ source, userInitiated }) => {
     call.log.info({ source, userInitiated }, "Scheduled a reply");
   });
@@ -61,6 +56,8 @@ function logSpeech(session: voice.AgentSession, call: Call): void {
       },
       "Failed in the speech pipeline",
     );
+    // LiveKit has already tried again by itself, and ends the call after a few of these.
+    if (error.type === "llm_error" && !error.recoverable) session.say(SAY_AGAIN);
   });
 }
 
@@ -70,7 +67,7 @@ export default defineAgent<ProcessData>({
     const { attributes } = await ctx.waitForParticipant();
     const joined = whoIsCalling(attributes);
     if (!joined) {
-      log().error("Could not answer a call that names no number");
+      log.error("Could not answer a call that names no number");
       ctx.shutdown("the call names no number");
       return;
     }
@@ -85,10 +82,10 @@ export default defineAgent<ProcessData>({
       call = startCall(
         opened,
         api,
-        log().child({ callId, businessId: opened.business.id }),
+        log.child({ callId, businessId: opened.business.id }),
       );
     } catch (err) {
-      log().error({ err, callId }, "Could not open the call");
+      log.error({ err, callId }, "Could not open the call");
       await apologise(ctx, isTest);
       return;
     }
@@ -117,7 +114,7 @@ export default defineAgent<ProcessData>({
     session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
       live.metrics.record(metrics);
     });
-    logSpeech(session, call);
+    followSpeech(session, call);
 
     await session.start({
       agent: new ReceptionistAgent(call),
@@ -127,13 +124,6 @@ export default defineAgent<ProcessData>({
       record: false,
     });
     session.say(call.greeting, { allowInterruptions: false });
-
-    // After the greeting starts, which is where the caller is told about it.
-    try {
-      await parseResponse(call.api.recording.$post());
-    } catch (err) {
-      call.log.error({ err }, "Could not start the recording");
-    }
   },
 
   onSessionEnd: async (ctx) => {
@@ -147,6 +137,8 @@ export default defineAgent<ProcessData>({
     );
   },
 });
+
+if (import.meta.main) log.info("Started the agent");
 
 cli.runApp(
   new ServerOptions({

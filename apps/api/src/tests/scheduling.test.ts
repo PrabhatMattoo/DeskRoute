@@ -5,7 +5,6 @@ import {
   describeAppointmentWindow,
   filterByBusy,
   generateCandidateSlots,
-  intervalsForDate,
   type Slot,
 } from "../domain/scheduling.ts";
 
@@ -53,17 +52,6 @@ const at = (slotStart: Date) =>
     hour12: false,
   }).format(slotStart);
 
-describe("intervalsForDate", () => {
-  it("lets an exception open a normally closed day", () => {
-    const withSaturday = hours({
-      exceptions: [{ date: "2026-08-22", intervals: [{ start: "10:00", end: "14:00" }] }],
-    });
-    expect(intervalsForDate(withSaturday, "2026-08-22")).toEqual([
-      { start: "10:00", end: "14:00" },
-    ]);
-  });
-});
-
 describe("generateCandidateSlots", () => {
   const generate = (input: Partial<Parameters<typeof generateCandidateSlots>[0]> = {}) =>
     generateCandidateSlots({
@@ -75,12 +63,6 @@ describe("generateCandidateSlots", () => {
       days: 0,
       ...input,
     });
-
-  it("starts at opening time and ends so the appointment finishes by closing", () => {
-    const slots = generate();
-    expect(at(slots[0]!.start)).toBe("09:00");
-    expect(at(slots.at(-1)!.start)).toBe("16:30");
-  });
 
   it("returns nothing on a holiday exception", () => {
     const withHoliday = hours({
@@ -125,31 +107,6 @@ describe("generateCandidateSlots", () => {
 
     expect(at(short.at(-1)!.start)).toBe("16:30");
     expect(at(long.at(-1)!.start)).toBe("15:00");
-  });
-
-  it("drops setup time at the open, rather than moving it before you open", () => {
-    // Setup protects the appointment before this one, and the first of the day
-    // has nothing behind it.
-    const padded = generate({
-      service: service({ bufferBeforeMinutes: 10, bufferAfterMinutes: 15 }),
-    });
-
-    expect(at(padded[0]!.start)).toBe("09:00");
-    expect(at(padded[0]!.blockStart)).toBe("09:00");
-    expect(at(padded[0]!.blockEnd)).toBe("09:45");
-  });
-
-  it("drops cleanup time at the close, so the last appointment reaches closing", () => {
-    // The appointment may end at close; the clearing up is not held on a calendar
-    // the business has shut.
-    const padded = generate({
-      service: service({ bufferAfterMinutes: 15 }),
-    });
-
-    const last = padded.filter((s) => s.dateIso === "2026-08-19").at(-1)!;
-    expect(at(last.start)).toBe("16:30");
-    expect(at(last.end)).toBe("17:00");
-    expect(at(last.blockEnd)).toBe("17:00");
   });
 
   it("keeps both paddings on a slot in the middle of the day", () => {

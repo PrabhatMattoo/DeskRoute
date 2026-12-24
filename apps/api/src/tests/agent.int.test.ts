@@ -91,7 +91,13 @@ describe("during a call", () => {
     const { number } = await makeOpenBusiness();
     const theirs = await makeService((await makeOpenBusiness()).business.id);
     const { send } = await openCall(number);
-    expect((await send("GET", `/times?serviceId=${theirs.id}`)).status).toBe(404);
+    const booked = await send("POST", "/appointments", {
+      id: crypto.randomUUID(),
+      serviceId: theirs.id,
+      start: "2026-10-08T14:00:00.000Z",
+      callerName: null,
+    });
+    expect(booked.status).toBe(404);
   });
 
   it("writes a question down once, however many times the agent sends it", async () => {
@@ -101,7 +107,6 @@ describe("during a call", () => {
       send("POST", "/questions", {
         question,
         callerName: "Dana",
-        transcriptExcerpt: null,
       });
 
     // Together, since the agent can call one tool twice in a turn.
@@ -113,10 +118,13 @@ describe("during a call", () => {
     ]);
   });
 
-  it("remembers a name for the next call", async () => {
+  it("remembers a name given with a question for the next call", async () => {
     const { number } = await makeOpenBusiness();
     const { send } = await openCall(number);
-    await send("PUT", "/caller", { name: " Dana " });
+    await send("POST", "/questions", {
+      question: "Do you take cats?",
+      callerName: " Dana ",
+    });
     expect(await db.select().from(callers)).toMatchObject([{ name: "Dana" }]);
   });
 });

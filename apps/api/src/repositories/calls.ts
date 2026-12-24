@@ -6,7 +6,7 @@ import type { CallOutcome, TranscriptEntry } from "../db/schema.ts";
 const oneOf = (businessId: string, id: string) =>
   and(eq(calls.businessId, businessId), eq(calls.id, id));
 
-/** The agent makes the id, so opening the same call twice writes one row. */
+/** The agent makes the id, so opening the same call twice writes one row. False when it was open already. */
 export async function createCall(
   businessId: string,
   input: {
@@ -16,11 +16,13 @@ export async function createCall(
     roomName: string;
     disclosureVersion: string;
   },
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const created = await db
     .insert(calls)
     .values({ businessId, ...input })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: calls.id });
+  return created.length > 0;
 }
 
 /** Set only once audio is being written, so the dashboard never offers a recording nobody made. */

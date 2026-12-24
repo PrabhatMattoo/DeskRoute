@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file=.env src/worker.ts dev",
-    "start": "node src/worker.ts start",
+    "dev": "node --env-file=.env src/worker.ts dev --log-level error | pino-pretty --ignore pid,hostname",
+    "start": "node src/worker.ts start --log-level error",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -13,11 +13,13 @@
     "@livekit/noise-cancellation-node": "0.3.1",
     "@livekit/rtc-node": "1.2.4",
     "hono": "4.13.28",
+    "pino": "10.4.0",
     "temporal-polyfill": "1.0.9",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
-    "api": "workspace:*"
+    "api": "workspace:*",
+    "pino-pretty": "13.2.0"
   }
 }

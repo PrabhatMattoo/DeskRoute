@@ -186,6 +186,7 @@ describe.skipIf(ctx === null)("Google Calendar, for real", () => {
       summary: EVENT_SUMMARY,
       start: slot.blockStart,
       end: slot.blockEnd,
+      timeZone: live.timeZone,
       description: "Written by calendar.live.test.ts. Deleted automatically.",
     });
     strandedEventId = eventId;

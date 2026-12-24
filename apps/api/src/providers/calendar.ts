@@ -76,15 +76,21 @@ export async function fetchBusyRanges(
 
 export async function createCalendarEvent(
   calendar: OpenCalendar,
-  event: { summary: string; description: string; start: Date; end: Date },
+  event: {
+    summary: string;
+    description: string;
+    start: Date;
+    end: Date;
+    timeZone: string;
+  },
 ): Promise<string> {
   const { data } = await clientFor(calendar.token).events.insert({
     calendarId: calendar.id,
     requestBody: {
       summary: event.summary,
       description: event.description,
-      start: { dateTime: event.start.toISOString() },
-      end: { dateTime: event.end.toISOString() },
+      start: { dateTime: event.start.toISOString(), timeZone: event.timeZone },
+      end: { dateTime: event.end.toISOString(), timeZone: event.timeZone },
     },
   });
   if (!data.id) throw new Error("Google created an event without an id");

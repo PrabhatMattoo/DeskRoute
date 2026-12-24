@@ -97,7 +97,6 @@ export const callerNameSchema = z.object({ name: shortText.trim().min(1) });
 export const questionSchema = z.object({
   question: longText.trim().min(1),
   callerName: spokenName,
-  transcriptExcerpt: longText.nullable(),
 });
 
 export const availabilityQuerySchema = z.object({

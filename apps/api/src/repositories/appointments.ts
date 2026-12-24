@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, ne } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { appointments } from "../db/schema.ts";
+import type { BusyRange } from "../providers/calendar.ts";
 
 export type AppointmentRow = typeof appointments.$inferSelect;
 
@@ -29,6 +30,26 @@ export async function getAppointmentById(
 ): Promise<AppointmentRow | null> {
   const rows = await db.select().from(appointments).where(oneOf(businessId, id));
   return rows[0] ?? null;
+}
+
+/** The blocks `appointments_no_overlap` would refuse between two moments. */
+export async function listHeldBlocks(
+  businessId: string,
+  from: Date,
+  to: Date,
+): Promise<BusyRange[]> {
+  const rows = await db
+    .select({ start: appointments.blockStart, end: appointments.blockEnd })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.businessId, businessId),
+        eq(appointments.status, "confirmed"),
+        lt(appointments.blockStart, to),
+        gt(appointments.blockEnd, from),
+      ),
+    );
+  return rows.flatMap(({ start, end }) => (start && end ? [{ start, end }] : []));
 }
 
 /** Null when another caller holds the block, which `appointments_no_overlap` settles. */

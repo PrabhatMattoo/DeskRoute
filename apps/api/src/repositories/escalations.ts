@@ -14,7 +14,6 @@ export async function createEscalation(
     callerPhone: string | null;
     callerName: string | null;
     question: string;
-    transcriptExcerpt: string | null;
   },
 ): Promise<void> {
   await db

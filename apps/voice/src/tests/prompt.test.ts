@@ -69,23 +69,23 @@ describe("the caller", () => {
       return prompt.slice(0, prompt.indexOf(phone));
     };
     expect(above("+14155550101")).toBe(above("+14155550102"));
-    expect(above("+14155550101")).toContain("## Behavior");
+    expect(above("+14155550101")).toContain("## Opening hours");
   });
 
   it("is said to be withheld, and never written as null", () => {
     const prompt = promptFor({}, { caller: { phone: null, name: null } });
-    expect(prompt).toContain("Caller ID withheld");
+    expect(prompt).toContain("number is withheld");
     expect(prompt).not.toContain("null");
   });
 
   it("is greeted by a name on file", () => {
     const caller = { phone: "+14155550101", name: "Dana" };
-    expect(promptFor({}, { caller })).toContain("Dana (returning client");
+    expect(promptFor({}, { caller })).toContain("Dana, who has called before");
   });
 });
 
 it("says when nothing can be booked, and why", () => {
-  expect(promptFor()).toContain("calendar is connected");
+  expect(promptFor()).toContain("Appointments can be booked");
   expect(promptFor({ takesBookings: false })).toContain("no calendar connected");
   expect(promptFor({}, { services: [] })).toContain("lists no services");
 });

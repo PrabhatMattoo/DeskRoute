@@ -51,6 +51,16 @@ describe("finding times", () => {
     });
   });
 
+  it("leaves out a time only our own bookings hold, which would be offered for ever", async () => {
+    const { business, times } = await setUp();
+    // Nine to ten is booked, and the owner has deleted its event in Google.
+    await makeAppointment(business.id, {
+      blockStart: new Date("2026-10-08T13:00:00Z"),
+      blockEnd: new Date(TEN),
+    });
+    expect((await times()).times[0]).toBe(TEN);
+  });
+
   it("carries on past a day the business is closed", async () => {
     const { times } = await setUp();
     // Saturday, so the first time is on Monday.
@@ -65,6 +75,11 @@ describe("finding times", () => {
     });
   });
 
+  it("says a day has gone by, rather than offering today", async () => {
+    const { times } = await setUp();
+    expect(await times("date=2026-10-06")).toMatchObject({ status: "past", times: [] });
+  });
+
   it("offers nothing once Google no longer lets DeskRoute in", async () => {
     const { google, times } = await setUp();
     google.renew = () => Response.json({ error: "invalid_grant" }, { status: 400 });
@@ -77,7 +92,7 @@ describe("a calendar Google cannot read", () => {
   it("is not taken for an empty one", async () => {
     const { google, times, book } = await setUp();
     google.unreadable = true;
-    expect(await times()).not.toHaveProperty("times");
+    expect(await times()).toMatchObject({ status: 500 });
     expect(await book()).toBe("requested");
   });
 });
@@ -98,6 +113,7 @@ describe("booking", () => {
     });
     const event = google.events.get(row!.externalEventId!)!;
     expect(new Date(event.end.dateTime)).toEqual(row!.blockEnd);
+    expect(event.end.timeZone).toBe("America/New_York");
   });
 
   it("books once when the same request arrives twice", async () => {
@@ -174,6 +190,17 @@ describe("cancelling", () => {
 
     expect(google.events.size).toBe(0);
     expect(await book()).toBe("confirmed");
+  });
+
+  /** Saying "requested" here would promise the caller something nobody saved. */
+  it("is not undone by the old request arriving again", async () => {
+    const { call, book } = await setUp();
+    const id = randomUUID();
+    await book(TEN, id);
+    await call.send("POST", `/appointments/${id}/cancel`);
+
+    expect(await book(TEN, id)).toBe("not-offered");
+    expect(await rows()).toMatchObject([{ status: "cancelled" }]);
   });
 
   it("cannot reach another business's booking", async () => {
