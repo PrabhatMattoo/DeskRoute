@@ -117,7 +117,7 @@ Google warns that it hasn't verified the app when you connect. It is your own ap
 pnpm dev
 ```
 
-That one command starts Postgres in Docker, applies the migrations, and runs the API, the LiveKit worker and the dashboard on your machine, where a change to the code reloads at once. The dashboard is at http://localhost:5173.
+That one command starts Postgres in Docker, applies the migrations, and runs the API, the LiveKit worker and the dashboard on your machine. The dashboard is at http://localhost:5173. The API and the dashboard reload when their code changes, and the worker needs a restart.
 
 `pnpm test` runs every test against a database of its own in the same Postgres, so `pnpm db:up` has to have run. `pnpm db:generate` writes a new migration from schema changes.
 

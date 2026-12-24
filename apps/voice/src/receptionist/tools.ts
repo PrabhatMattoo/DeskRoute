@@ -195,7 +195,7 @@ export function createAgentTools(call: Call) {
             }),
           );
         } catch (err) {
-          console.error("[agent] could not look up times:", err);
+          call.log.error({ err }, "Could not look up times");
           return { error: NO_CALENDAR };
         }
 
@@ -276,7 +276,7 @@ export function createAgentTools(call: Call) {
             }),
           ));
         } catch (err) {
-          console.error("[agent] could not book:", err);
+          call.log.error({ err }, "Could not book");
           return {
             error:
               "The booking could not be saved. Tell the caller the team will call back, then call createEscalation with their request.",

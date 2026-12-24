@@ -13,6 +13,7 @@ const GOOGLE = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const;
 const envSchema = z
   .object({
     PORT: z.coerce.number().int().positive(),
+    LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "silent"]).default("info"),
     DATABASE_URL: z.string().min(1),
     /** Signs sessions and encrypts Google's tokens. */
     BETTER_AUTH_SECRET: z.string().min(32),

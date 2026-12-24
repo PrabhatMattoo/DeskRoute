@@ -9,6 +9,7 @@ import {
   deleteCalendarEvent,
   fetchBusyRanges,
   listOwnedCalendars,
+  type OpenCalendar,
 } from "../providers/calendar.ts";
 import {
   addDays,
@@ -41,8 +42,7 @@ const EVENT_SUMMARY = "DeskRoute automated test — safe to delete";
 type LiveContext = {
   businessId: string;
   name: string;
-  calendarId: string;
-  token: string;
+  calendar: OpenCalendar;
   timeZone: string;
   hours: BusinessHours;
   policy: BookingPolicy;
@@ -103,8 +103,7 @@ async function resolveContext(): Promise<{ ctx: LiveContext | null; reason?: str
     ctx: {
       businessId: agent.id,
       name: agent.name,
-      calendarId: agent.calendarExternalId,
-      token,
+      calendar: { token, id: agent.calendarExternalId },
       timeZone: agent.timezone,
       hours: agent.businessHours,
       policy: {
@@ -126,12 +125,11 @@ let strandedEventId: string | null = null;
 
 afterAll(async () => {
   if (ctx && strandedEventId) {
-    await deleteCalendarEvent(ctx.token, ctx.calendarId, strandedEventId).catch(
-      (err: unknown) =>
-        console.error(
-          `[live] could not clean up event ${strandedEventId} — delete it by hand:`,
-          err,
-        ),
+    await deleteCalendarEvent(ctx.calendar, strandedEventId).catch((err: unknown) =>
+      console.error(
+        `[live] could not clean up event ${strandedEventId} — delete it by hand:`,
+        err,
+      ),
     );
   }
   // The pool holds live sockets on purpose (keepAlive, 30s idle), and those are
@@ -143,9 +141,9 @@ describe.skipIf(ctx === null)("Google Calendar, for real", () => {
   const live = ctx as LiveContext;
 
   it("still lists the calendar the agent chose, as one the account owns", async () => {
-    const calendars = await listOwnedCalendars(live.token);
+    const calendars = await listOwnedCalendars(live.calendar.token);
 
-    expect(calendars?.map((calendar) => calendar.id)).toContain(live.calendarId);
+    expect(calendars?.map((calendar) => calendar.id)).toContain(live.calendar.id);
   });
 
   it("reserves the padded block, so buffers are not offered to the next caller", async () => {
@@ -169,10 +167,9 @@ describe.skipIf(ctx === null)("Google Calendar, for real", () => {
     ).toBeGreaterThan(0);
 
     const searchBusy = await fetchBusyRanges(
-      live.token,
-      live.calendarId,
-      candidates[0]!.blockStart.toISOString(),
-      candidates.at(-1)!.blockEnd.toISOString(),
+      live.calendar,
+      candidates[0]!.blockStart,
+      candidates.at(-1)!.blockEnd,
     );
 
     const free = filterByBusy(candidates, searchBusy);
@@ -182,25 +179,19 @@ describe.skipIf(ctx === null)("Google Calendar, for real", () => {
 
     // Widened, so the returned range reflects the event's real extent rather
     // than being clipped to the query window.
-    const windowMin = new Date(slot.blockStart.getTime() - WINDOW_PAD_MS).toISOString();
-    const windowMax = new Date(slot.blockEnd.getTime() + WINDOW_PAD_MS).toISOString();
+    const windowMin = new Date(slot.blockStart.getTime() - WINDOW_PAD_MS);
+    const windowMax = new Date(slot.blockEnd.getTime() + WINDOW_PAD_MS);
 
-    const eventId = await createCalendarEvent(live.token, live.calendarId, {
+    const eventId = await createCalendarEvent(live.calendar, {
       summary: EVENT_SUMMARY,
-      startIso: slot.blockStart.toISOString(),
-      endIso: slot.blockEnd.toISOString(),
-      timezone: live.timeZone,
+      start: slot.blockStart,
+      end: slot.blockEnd,
       description: "Written by calendar.live.test.ts. Deleted automatically.",
     });
     strandedEventId = eventId;
 
     try {
-      const busyAfter = await fetchBusyRanges(
-        live.token,
-        live.calendarId,
-        windowMin,
-        windowMax,
-      );
+      const busyAfter = await fetchBusyRanges(live.calendar, windowMin, windowMax);
 
       // An event written over start-end rather than the block reports a busy
       // range 10 minutes late and 15 minutes short, and fails here.
@@ -221,16 +212,15 @@ describe.skipIf(ctx === null)("Google Calendar, for real", () => {
       // And the slot the agent would have offered is now correctly withheld.
       expect(filterByBusy([slot], busyAfter)).toHaveLength(0);
     } finally {
-      await deleteCalendarEvent(live.token, live.calendarId, eventId);
+      await deleteCalendarEvent(live.calendar, eventId);
       strandedEventId = null;
     }
 
     // Deleting frees it again — proves cancellation actually releases the time.
     const busyFinal = await fetchBusyRanges(
-      live.token,
-      live.calendarId,
-      slot.blockStart.toISOString(),
-      slot.blockEnd.toISOString(),
+      live.calendar,
+      slot.blockStart,
+      slot.blockEnd,
     );
     expect(filterByBusy([slot], busyFinal)).toHaveLength(1);
   });

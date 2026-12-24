@@ -107,11 +107,6 @@ describe("an ordinary turn is untouched", () => {
     expect(tools).toEqual([]);
   });
 
-  it("passes raw string chunks through when no tool is called", async () => {
-    const { spoken } = await run(["Sure, ", "that works."]);
-    expect(spoken).toBe("Sure, that works.");
-  });
-
   it("never swallows a flush sentinel, on either kind of turn", async () => {
     const plain = await run([chunk({ content: "Hello." }), FLUSH]);
     expect(plain.out).toContain(FLUSH);

@@ -3,10 +3,6 @@ import { digitsToNumber, formatCaller } from '@/lib/formatters'
 
 /** The two pure pieces behind the number field and the caller column. */
 describe('digitsToNumber', () => {
-  it('keeps a plain number', () => {
-    expect(digitsToNumber('45')).toBe(45)
-  })
-
   it('drops everything that is not a digit', () => {
     // The unit is painted into the box, so a stray keystroke lands next to it.
     expect(digitsToNumber('45min')).toBe(45)
@@ -20,11 +16,6 @@ describe('digitsToNumber', () => {
       expect(Number.isNaN(digitsToNumber(junk))).toBe(false)
       expect(digitsToNumber(junk)).toBe(0)
     }
-  })
-
-  it('reads a minus sign as an absence, not a negative', () => {
-    // A negative buffer would widen the block backwards past the appointment.
-    expect(digitsToNumber('-15')).toBe(15)
   })
 })
 

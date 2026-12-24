@@ -1,4 +1,4 @@
-import type { VAD, llm, voice } from "@livekit/agents";
+import type { llm, voice } from "@livekit/agents";
 import { inference } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
 import { TelephonyBackgroundVoiceCancellation } from "@livekit/noise-cancellation-node";
@@ -12,7 +12,6 @@ const TTS_VOICE = "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc";
 export type SessionConfigInput = {
   /** Browser test session from the dashboard, rather than a real SIP call. */
   isTest: boolean;
-  vad: VAD;
   /** Biased into STT: a misheard service name derails a booking. */
   keyterms?: string[];
 };
@@ -47,11 +46,9 @@ export function buildKeyterms(businessName: string, serviceNames: string[]): str
 /** Pure, so the pipeline is assertable without booting a worker. */
 export function buildSessionConfig({
   isTest,
-  vad,
   keyterms = [],
 }: SessionConfigInput): SessionConfig {
   const sessionOptions: voice.AgentSessionOptions = {
-    vad,
     stt: new inference.STT({ model: STT_MODEL, language: "en" }),
     llm: buildLLM(env.LLM_MODEL),
     tts: new inference.TTS({ model: TTS_MODEL, voice: TTS_VOICE }),

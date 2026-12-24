@@ -72,6 +72,16 @@ describe("finding times", () => {
   });
 });
 
+describe("a calendar Google cannot read", () => {
+  /** Google says so inside a 200, which would pass for an empty day. */
+  it("is not taken for an empty one", async () => {
+    const { google, times, book } = await setUp();
+    google.unreadable = true;
+    expect(await times()).not.toHaveProperty("times");
+    expect(await book()).toBe("requested");
+  });
+});
+
 describe("booking", () => {
   it("holds the cleanup time too, in the database and in the calendar", async () => {
     const { google, book } = await setUp();
@@ -143,7 +153,6 @@ describe("booking", () => {
     async (failing) => {
       const { google, book } = await setUp();
       google.down.add(failing);
-      vi.spyOn(console, "error").mockImplementation(() => {});
 
       expect(await book()).toBe("requested");
       expect(await rows()).toMatchObject([

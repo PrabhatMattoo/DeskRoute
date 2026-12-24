@@ -6,11 +6,9 @@ import { buildSessionConfig } from "../session/pipeline.ts";
 // The SDK's models refuse to be made without its logger.
 initializeLogger({ pretty: false, level: "warn" });
 
-const vad = {} as never;
-
 describe("buildSessionConfig", () => {
   it("leaves turn detection to LiveKit, and never speaks a guess", () => {
-    const { turnHandling } = buildSessionConfig({ isTest: false, vad }).sessionOptions;
+    const { turnHandling } = buildSessionConfig({ isTest: false }).sessionOptions;
     // Setting any detector here loses the audio one and its shorter waits.
     expect(turnHandling?.turnDetection).toBeUndefined();
     expect(turnHandling?.preemptiveGeneration).toEqual({ preemptiveTts: false });
@@ -18,7 +16,7 @@ describe("buildSessionConfig", () => {
 
   it("cleans up phone audio and leaves a laptop's microphone alone", () => {
     const cancellation = (isTest: boolean) =>
-      buildSessionConfig({ isTest, vad }).inputOptions.noiseCancellation;
+      buildSessionConfig({ isTest }).inputOptions.noiseCancellation;
     expect(cancellation(false)).toBeDefined();
     expect(cancellation(true)).toBeUndefined();
   });

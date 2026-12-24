@@ -1,3 +1,5 @@
+import { auth, calendar as calendarApi } from "@googleapis/calendar";
+
 /** What booking needs from Google: when the owner is busy, their calendars, and events on them. */
 export const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.freebusy",
@@ -5,136 +7,99 @@ export const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.owned",
 ];
 
-const GOOGLE_CALENDAR_BASE = "https://www.googleapis.com/calendar/v3";
-
 export type BusyRange = { start: Date; end: Date };
 
-/** A calendar the account owns. */
-export type OwnedCalendar = { id: string; name: string; primary: boolean };
+/** A calendar DeskRoute is allowed into right now. */
+export type OpenCalendar = { token: string; id: string };
+
+function clientFor(token: string) {
+  const access = new auth.OAuth2();
+  access.setCredentials({ access_token: token });
+  return calendarApi({
+    version: "v3",
+    auth: access,
+    fetchImplementation: (...request) => fetch(...request),
+  });
+}
+
+/** The status Google refused with, or undefined when it gave no answer. */
+const statusOf = (err: unknown) =>
+  err instanceof Error && "status" in err ? err.status : undefined;
 
 /** What Google answers when the owner has taken DeskRoute's access away. */
-async function accessEnded(res: Response): Promise<boolean> {
-  if (res.status === 401) return true;
-  if (res.status !== 403) return false;
+function accessEnded(err: unknown): boolean {
+  if (statusOf(err) === 401) return true;
   // Google also answers 403 for a quota, or when the operator never enabled the Calendar API.
-  return (await res.clone().text()).includes("insufficientPermissions");
+  if (statusOf(err) !== 403) return false;
+  const response = err instanceof Error && "response" in err ? err.response : undefined;
+  const data =
+    response && typeof response === "object" && "data" in response ? response.data : null;
+  return JSON.stringify(data).includes("insufficientPermissions");
 }
 
 /** Null when the account no longer lets DeskRoute in. Any other failure throws. */
-export async function listOwnedCalendars(
-  accessToken: string,
-): Promise<OwnedCalendar[] | null> {
-  const res = await fetch(
-    `${GOOGLE_CALENDAR_BASE}/users/me/calendarList?minAccessRole=owner`,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
-  );
-
-  if (await accessEnded(res)) return null;
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`[calendar] calendarList failed: ${res.status} ${body}`);
+export async function listOwnedCalendars(token: string) {
+  try {
+    const { data } = await clientFor(token).calendarList.list({ minAccessRole: "owner" });
+    return (data.items ?? []).flatMap(({ id, summary, primary }) =>
+      id ? [{ id, name: summary ?? id, primary: primary === true }] : [],
+    );
+  } catch (err) {
+    if (accessEnded(err)) return null;
+    throw err;
   }
-
-  const data = (await res.json()) as {
-    items?: Array<{ id: string; summary?: string; primary?: boolean }>;
-  };
-
-  return (data.items ?? []).map((item) => ({
-    id: item.id,
-    name: item.summary ?? item.id,
-    primary: item.primary === true,
-  }));
 }
 
-/** Only a fetch. Google says what is taken; `domain/scheduling.ts` says what exists. */
+/** Google says what is taken; `domain/scheduling.ts` says what exists. */
 export async function fetchBusyRanges(
-  accessToken: string,
-  calendarId: string,
-  timeMinIso: string,
-  timeMaxIso: string,
+  calendar: OpenCalendar,
+  from: Date,
+  to: Date,
 ): Promise<BusyRange[]> {
-  const res = await fetch(`${GOOGLE_CALENDAR_BASE}/freeBusy`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
+  const { data } = await clientFor(calendar.token).freebusy.query({
+    requestBody: {
+      timeMin: from.toISOString(),
+      timeMax: to.toISOString(),
+      items: [{ id: calendar.id }],
     },
-    body: JSON.stringify({
-      timeMin: timeMinIso,
-      timeMax: timeMaxIso,
-      items: [{ id: calendarId }],
-    }),
   });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`[calendar] freeBusy failed: ${res.status} ${body}`);
+  const answer = data.calendars?.[calendar.id];
+  // Google reports a calendar it could not read inside a 200, which would pass for an empty day.
+  if (!answer || answer.errors?.length) {
+    const reason = answer?.errors?.[0]?.reason ?? "no answer";
+    throw new Error(`Google could not read calendar ${calendar.id}: ${reason}`);
   }
-
-  const data = (await res.json()) as {
-    calendars: Record<string, { busy: { start: string; end: string }[] }>;
-  };
-
-  return (data.calendars[calendarId]?.busy ?? []).map((b) => ({
-    start: new Date(b.start),
-    end: new Date(b.end),
-  }));
+  return (answer.busy ?? []).flatMap(({ start, end }) =>
+    start && end ? [{ start: new Date(start), end: new Date(end) }] : [],
+  );
 }
 
 export async function createCalendarEvent(
-  accessToken: string,
-  calendarId: string,
-  event: {
-    summary: string;
-    /** The padded block: freeBusy would report bare setup and cleanup as free. */
-    startIso: string;
-    endIso: string;
-    timezone: string;
-    description?: string;
-  },
+  calendar: OpenCalendar,
+  event: { summary: string; description: string; start: Date; end: Date },
 ): Promise<string> {
-  const res = await fetch(
-    `${GOOGLE_CALENDAR_BASE}/calendars/${encodeURIComponent(calendarId)}/events`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        summary: event.summary,
-        description: event.description ?? "Booked via AI Receptionist",
-        start: { dateTime: event.startIso, timeZone: event.timezone },
-        end: { dateTime: event.endIso, timeZone: event.timezone },
-      }),
+  const { data } = await clientFor(calendar.token).events.insert({
+    calendarId: calendar.id,
+    requestBody: {
+      summary: event.summary,
+      description: event.description,
+      start: { dateTime: event.start.toISOString() },
+      end: { dateTime: event.end.toISOString() },
     },
-  );
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`[calendar] createEvent failed: ${res.status} ${body}`);
-  }
-
-  const data = (await res.json()) as { id: string };
+  });
+  if (!data.id) throw new Error("Google created an event without an id");
   return data.id;
 }
 
+/** An event the owner has already deleted is as good as deleted. */
 export async function deleteCalendarEvent(
-  accessToken: string,
-  calendarId: string,
+  calendar: OpenCalendar,
   eventId: string,
 ): Promise<void> {
-  const res = await fetch(
-    `${GOOGLE_CALENDAR_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
-    {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${accessToken}` },
-    },
-  );
-
-  if (!res.ok && res.status !== 410) {
-    const body = await res.text();
-    throw new Error(`[calendar] deleteEvent failed: ${res.status} ${body}`);
+  try {
+    await clientFor(calendar.token).events.delete({ calendarId: calendar.id, eventId });
+  } catch (err) {
+    if (statusOf(err) === 410) return;
+    throw err;
   }
 }

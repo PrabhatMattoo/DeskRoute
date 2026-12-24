@@ -16,10 +16,12 @@ import {
   type PartOfDay,
 } from "./domain/scheduling.ts";
 import type { Service } from "./domain/schemas.ts";
+import { log } from "./log.ts";
 import {
   createCalendarEvent,
   deleteCalendarEvent,
   fetchBusyRanges,
+  type OpenCalendar,
 } from "./providers/calendar.ts";
 import { getGoogleAccessToken } from "./providers/google-access.ts";
 import type { Business } from "./repositories/businesses.ts";
@@ -31,7 +33,7 @@ const MAX_TIMES_OFFERED = 3;
 const DEFAULT_SEARCH_DAYS = 14;
 
 /** Null while no calendar is chosen, or once Google no longer lets DeskRoute into it. */
-async function openCalendar(business: Business) {
+async function openCalendar(business: Business): Promise<OpenCalendar | null> {
   const { ownerId, calendarAccountId, calendarExternalId } = business;
   if (!calendarAccountId || !calendarExternalId) return null;
   const token = await getGoogleAccessToken(ownerId, calendarAccountId);
@@ -66,12 +68,7 @@ export async function findTimes(
   const last = candidates.at(-1);
   if (!first || !last) return { status: "none-open", closed, times: [] } as const;
 
-  const busy = await fetchBusyRanges(
-    calendar.token,
-    calendar.id,
-    first.blockStart.toISOString(),
-    last.blockEnd.toISOString(),
-  );
+  const busy = await fetchBusyRanges(calendar, first.blockStart, last.blockEnd);
   const times = filterByBusy(candidates, busy)
     .slice(0, MAX_TIMES_OFFERED)
     .map((slot) => slot.start);
@@ -132,15 +129,10 @@ export async function book(
   // The caller took a while to choose, so the calendar is read again.
   let free: boolean;
   try {
-    const busy = await fetchBusyRanges(
-      calendar.token,
-      calendar.id,
-      slot.blockStart.toISOString(),
-      slot.blockEnd.toISOString(),
-    );
+    const busy = await fetchBusyRanges(calendar, slot.blockStart, slot.blockEnd);
     free = filterByBusy([slot], busy).length > 0;
   } catch (err) {
-    console.error("[booking] could not read the calendar:", err);
+    log.error({ err, businessId: business.id }, "Could not read the calendar");
     return saveRequest();
   }
 
@@ -157,20 +149,19 @@ export async function book(
 
   try {
     const padded = service.bufferBeforeMinutes > 0 || service.bufferAfterMinutes > 0;
-    const eventId = await createCalendarEvent(calendar.token, calendar.id, {
+    const eventId = await createCalendarEvent(calendar, {
       // Google shows the event in the viewer's own zone, and it spans the padded block.
       summary: `${service.name} ${describeAppointmentWindow(slot, business.timezone)} — ${
         request.callerName ?? request.callerPhone ?? "name not given"
       }`,
-      startIso: slot.blockStart.toISOString(),
-      endIso: slot.blockEnd.toISOString(),
-      timezone: business.timezone,
+      start: slot.blockStart,
+      end: slot.blockEnd,
       description: `Booked by the AI receptionist${padded ? ", with setup and cleanup time" : ""}`,
     });
     await attachExternalEvent(business.id, claimed.id, eventId);
     return "confirmed";
   } catch (err) {
-    console.error("[booking] could not write the calendar event:", err);
+    log.error({ err, businessId: business.id }, "Could not write the calendar event");
     await releaseToRequested(business.id, claimed.id);
     return "requested";
   }
@@ -186,10 +177,10 @@ export async function cancel(
   try {
     const calendar = await openCalendar(business);
     if (calendar) {
-      await deleteCalendarEvent(calendar.token, calendar.id, cancelled.externalEventId);
+      await deleteCalendarEvent(calendar, cancelled.externalEventId);
     }
   } catch (err) {
-    console.error("[booking] could not delete the calendar event:", err);
+    log.error({ err, businessId: business.id }, "Could not delete the calendar event");
   }
   return cancelled;
 }

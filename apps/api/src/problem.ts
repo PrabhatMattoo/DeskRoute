@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ApiError, type FieldError } from "./api-error.ts";
+import { log } from "./log.ts";
 
 /** Problem Details, RFC 9457. */
 function problem(
@@ -30,6 +31,6 @@ export function answerError(err: Error, c: Context) {
       "That request couldn't be read.",
     );
   }
-  console.error("[server] unhandled error:", err);
+  log.error({ err, requestId: c.get("requestId") }, "Could not answer a request");
   return problem(c, 500, "That didn't work because of an internal error. Try again.");
 }

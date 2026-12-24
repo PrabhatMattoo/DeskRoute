@@ -3,7 +3,7 @@ import type { metrics as agentMetrics } from "@livekit/agents";
 /** A single latency figure, aggregated. */
 type Percentiles = { count: number; p50: number; p95: number };
 
-export type LatencyReport = {
+type LatencyReport = {
   eouDelayMs: Percentiles;
   llmTtftMs: Percentiles;
   ttsTtfbMs: Percentiles;
@@ -73,18 +73,5 @@ export class CallMetrics {
       ttsTtfbMs: summarise(this.ttsTtfb),
       responseMs: summarise(response),
     };
-  }
-
-  /** One structured line per call, greppable and cheap to ship to a log sink. */
-  logSummary(callId: string, businessId: string): void {
-    if (this.turnCount === 0) return;
-    const r = this.report();
-    console.log(
-      `[metrics] call=${callId} business=${businessId} turns=${this.turnCount} ` +
-        `eou_p50=${r.eouDelayMs.p50} eou_p95=${r.eouDelayMs.p95} ` +
-        `llm_ttft_p50=${r.llmTtftMs.p50} llm_ttft_p95=${r.llmTtftMs.p95} ` +
-        `tts_ttfb_p50=${r.ttsTtfbMs.p50} tts_ttfb_p95=${r.ttsTtfbMs.p95} ` +
-        `response_p50=${r.responseMs.p50} response_p95=${r.responseMs.p95}`,
-    );
   }
 }

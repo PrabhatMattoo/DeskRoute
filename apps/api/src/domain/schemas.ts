@@ -40,7 +40,7 @@ export type Service = z.infer<typeof serviceDraftSchema> & { id: string };
 /** A service before it exists: what the create form and onboarding send. */
 export type ServiceDraft = z.infer<typeof serviceDraftSchema>;
 
-const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 export type Weekday = (typeof WEEKDAYS)[number];
 

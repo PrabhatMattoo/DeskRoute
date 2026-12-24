@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
+import { requestId } from "hono/request-id";
 import { ApiError } from "./api-error.ts";
 import { env } from "./env.ts";
 import { dashboard } from "./dashboard.ts";
+import { requestLog } from "./middleware/request-log.ts";
 import { answerError } from "./problem.ts";
 import { routes } from "./routes.ts";
 
@@ -13,6 +15,7 @@ const MAX_BODY_BYTES = 512 * 1024;
 /** Binds no port, so a test can drive it through `app.request()`. */
 function createApp() {
   return new Hono()
+    .use("/api/*", requestId(), requestLog)
     .use("/api/*", csrf({ origin: new URL(env.BETTER_AUTH_URL).origin }))
     .use(
       "/api/*",

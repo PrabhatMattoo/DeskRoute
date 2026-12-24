@@ -11,10 +11,7 @@ Keep it factual and concise. Do not use bullet points.`;
 
 const MIN_SUMMARY_ENTRIES = 3;
 
-/**
- * The same gateway as the in-call model, so the two cannot drift. A small model
- * with reasoning off: larger ones embellish and invent follow-ups.
- */
+/** A small model, since larger ones embellish and invent follow-ups. Empty when too little was said. */
 export async function generateCallSummary(
   transcript: TranscriptEntry[],
 ): Promise<string> {
@@ -31,30 +28,13 @@ export async function generateCallSummary(
   chatCtx.addMessage({ role: "user", content: formatted });
 
   try {
-    const stream = model.chat({ chatCtx });
     let text = "";
-    for await (const chunk of stream) {
-      const delta = chunk.delta?.content;
-      if (delta) text += delta;
+    for await (const chunk of model.chat({ chatCtx })) {
+      text += chunk.delta?.content ?? "";
     }
-    const summary = text.trim();
-    if (!summary) {
-      // Providers do not always throw: a 402 yields an empty stream and no
-      // exception, so silence is a signal.
-      console.warn(
-        `[summary] model ${env.SUMMARY_LLM_MODEL} via ${env.LLM_PROVIDER} returned nothing; ` +
-          `check provider credits or quota`,
-      );
-    }
-    return summary;
-  } catch (err) {
-    // A missing summary is not worth failing call finalization over — the
-    // transcript, outcome and recording are all still written.
-    console.error(
-      "[summary] generation failed:",
-      err instanceof Error ? err.message : err,
-    );
-    return "";
+    // Some providers answer with nothing and no error, as OpenRouter does without credits.
+    if (!text.trim()) throw new Error(`${env.SUMMARY_LLM_MODEL} returned no summary`);
+    return text.trim();
   } finally {
     await model.aclose().catch(() => {});
   }

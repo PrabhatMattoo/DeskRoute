@@ -1,3 +1,4 @@
+import { Temporal } from "temporal-polyfill";
 import type { OpenedCall } from "../api.ts";
 
 type BusinessHours = OpenedCall["business"]["hours"];
@@ -6,42 +7,20 @@ type TimeInterval = BusinessHours["weekly"][Weekday][number];
 
 const DAYS_AHEAD = 7;
 
-/** Always an explicit `timeZone`: the worker runs in UTC and the business does not. */
-function partsIn(date: Date, timeZone: string) {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    weekday: "long",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+const weekdayOf = (day: Temporal.ZonedDateTime) =>
+  day.toLocaleString("en-US", { weekday: "long" });
 
-  const parts = Object.fromEntries(
-    fmt.formatToParts(date).map((p) => [p.type, p.value]),
-  ) as Record<string, string>;
+/** The days ahead, handed over because models are unreliable at date arithmetic. */
+const daysAhead = (now: Temporal.ZonedDateTime) =>
+  Array.from({ length: DAYS_AHEAD }, (_, i) => now.add({ days: i + 1 }));
 
-  return {
-    weekday: parts.weekday!,
-    iso: `${parts.year}-${parts.month}-${parts.day}`,
-    time: `${parts.hour}:${parts.minute}`,
-  };
-}
-
-/** Handed over rather than derived: models are unreliable at date arithmetic. */
-function buildDateAnchors(now: Date, timeZone: string): string {
-  const lines: string[] = [];
-
-  for (let offset = 1; offset <= DAYS_AHEAD; offset++) {
-    const day = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
-    const { weekday, iso } = partsIn(day, timeZone);
-    const label = offset === 1 ? "tomorrow" : weekday;
-    lines.push(`- ${label}: ${weekday} ${iso}`);
-  }
-
-  return lines.join("\n");
+function buildDateAnchors(now: Temporal.ZonedDateTime): string {
+  return daysAhead(now)
+    .map((day, i) => {
+      const weekday = weekdayOf(day);
+      return `- ${i === 0 ? "tomorrow" : weekday}: ${weekday} ${day.toPlainDate().toString()}`;
+    })
+    .join("\n");
 }
 
 const WEEKDAYS: [Weekday, string][] = [
@@ -70,17 +49,16 @@ function speakIntervals(intervals: TimeInterval[]): string {
 }
 
 /** The weekly pattern plus any exception inside the window the date anchors cover. */
-function buildHoursBlock(hours: BusinessHours, now: Date, timeZone: string): string {
+function buildHoursBlock(hours: BusinessHours, now: Temporal.ZonedDateTime): string {
   const weekly = WEEKDAYS.map(
     ([day, label]) => `- ${label}: ${speakIntervals(hours.weekly[day])}`,
   ).join("\n");
 
   // Only exceptions the caller could plausibly be asking about. A closure eight
   // months out is noise in a prompt read on every call.
-  const horizon = new Set<string>();
-  for (let offset = 0; offset <= DAYS_AHEAD; offset++) {
-    horizon.add(partsIn(new Date(now.getTime() + offset * 86_400_000), timeZone).iso);
-  }
+  const horizon = new Set(
+    [now, ...daysAhead(now)].map((day) => day.toPlainDate().toString()),
+  );
 
   const upcoming = hours.exceptions
     .filter((e) => horizon.has(e.date))
@@ -102,8 +80,7 @@ export function buildSystemPrompt(call: OpenedCall): string {
 
   // Stated so the agent can answer "how long does that take?" without a tool.
   // The model is never asked to add minutes to a time.
-  const now = new Date();
-  const today = partsIn(now, timeZone);
+  const now = Temporal.Now.zonedDateTimeISO(timeZone);
 
   const serviceLines = services
     .map((s) => {
@@ -149,7 +126,7 @@ Description: ${business.description}
 ${serviceLines || "No services listed."}
 
 ## Hours
-${buildHoursBlock(business.hours, now, timeZone)}
+${buildHoursBlock(business.hours, now)}
 
 ## Booking
 ${calendarBlock}
@@ -167,7 +144,7 @@ ${knowledgeBlock}
 ${callerBlock}
 
 ## Current time
-It is ${today.weekday} ${today.iso}, ${today.time} in ${timeZone}.
+It is ${weekdayOf(now)} ${now.toPlainDate().toString()}, ${now.toPlainTime().toString({ smallestUnit: "minute" })} in ${timeZone}.
 Use these dates rather than working them out:
-${buildDateAnchors(now, timeZone)}`.trim();
+${buildDateAnchors(now)}`.trim();
 }

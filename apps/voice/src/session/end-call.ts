@@ -1,6 +1,6 @@
 import { voice, type llm } from "@livekit/agents";
 import { parseResponse } from "hono/client";
-import type { CallApi, CallEnding, TranscriptEntry } from "../api.ts";
+import type { CallEnding, TranscriptEntry } from "../api.ts";
 import type { Call } from "../receptionist/call.ts";
 import { generateCallSummary } from "./summary.ts";
 import { extractTranscript } from "./transcript.ts";
@@ -21,7 +21,7 @@ function outcomeOf(
 
 /** The transcript is saved first, so a summary that hangs or fails costs only the summary. */
 export async function endCall(
-  call: Pick<Call, "wasBooked" | "wasEscalated"> & { api: CallApi },
+  call: Pick<Call, "wasBooked" | "wasEscalated" | "api" | "log">,
   history: llm.ChatContext,
   reason: voice.CloseEvent["reason"] | null,
   summarize: typeof generateCallSummary = generateCallSummary,
@@ -34,6 +34,6 @@ export async function endCall(
     const summary = await summarize(transcript);
     if (summary) await parseResponse(call.api.summary.$put({ json: { summary } }));
   } catch (err) {
-    console.error("[worker] could not save the summary:", err);
+    call.log.error({ err }, "Could not save the summary");
   }
 }

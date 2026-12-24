@@ -21,6 +21,7 @@ async function makeSipAdminToken(): Promise<string> {
   return await at.toJwt();
 }
 
+/** The callers name the shape of each answer, since LiveKit publishes no type for this service. */
 async function twirp(method: string, body: object): Promise<Record<string, unknown>> {
   const res = await fetch(`${LIVEKIT_HTTP}/twirp/livekit.PhoneNumberService/${method}`, {
     method: "POST",

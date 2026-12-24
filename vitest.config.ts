@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 /** Made up, so no test here can reach a real account. */
 const env = {
   PORT: "8080",
+  LOG_LEVEL: "silent",
   DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none",
   BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
   BETTER_AUTH_URL: "http://localhost:5173",

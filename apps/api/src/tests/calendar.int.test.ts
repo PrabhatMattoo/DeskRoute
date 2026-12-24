@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getBusinessById } from "../repositories/businesses.ts";
 import { makeBusiness, makeGoogleAccount } from "./helpers/factories.ts";
 import { BOOKINGS, fakeGoogle } from "./helpers/fake-google.ts";
@@ -52,10 +52,8 @@ describe("the calendar status", () => {
   it("is an error, and not a disconnection, when the calendar service is down", async () => {
     const { google, read } = await connectedOwner();
     google.down.add("list");
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
     expect((await read()).status).toBe(500);
-    logged.mockRestore();
   });
 
   it("leaves out an account linked only for signing in", async () => {

@@ -10,6 +10,7 @@ import {
   purchasePhoneNumber,
   releasePhoneNumber,
 } from "../../providers/telephony.ts";
+import { log } from "../../log.ts";
 import type { UserEnv } from "../../types.ts";
 import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.ts";
 import { body, query } from "../../validate.ts";
@@ -48,7 +49,7 @@ export const onboarding = new Hono<UserEnv>()
       });
     } catch (err) {
       await releasePhoneNumber(purchased.e164_format).catch((e: unknown) =>
-        console.error("[onboarding] rollback release failed:", e),
+        log.error({ err: e }, "Could not release the number"),
       );
       throw err;
     }

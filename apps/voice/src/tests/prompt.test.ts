@@ -96,7 +96,9 @@ it("never names a tool", () => {
     knowledge: [{ question: "Parking?", answer: "Yes." }],
   });
   const prompt = buildSystemPrompt(opened);
-  const tools = Object.keys(createAgentTools(startCall(opened, {} as never)));
+  const tools = Object.keys(
+    createAgentTools(startCall(opened, {} as never, {} as never)),
+  );
 
   expect(prompt).toContain("Q: Parking?\nA: Yes.");
   expect(tools.filter((name) => prompt.includes(name))).toEqual([]);

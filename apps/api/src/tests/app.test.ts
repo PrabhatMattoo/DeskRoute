@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { longText } from "../domain/schemas.ts";
 import { z } from "zod";
@@ -38,14 +38,10 @@ describe("a failure", () => {
   });
 
   it("never shows an unexpected error's own message", async () => {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-
     const res = await saving.request("/broken");
 
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain("ECONNREFUSED");
-    expect(logged).toHaveBeenCalledOnce();
-    logged.mockRestore();
   });
 });
 

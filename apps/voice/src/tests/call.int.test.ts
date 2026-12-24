@@ -1,5 +1,5 @@
 /** The agent's tools against the real API and database, with only Google and the model stood in for. */
-import { llm, voice } from "@livekit/agents";
+import { initializeLogger, llm, log, voice } from "@livekit/agents";
 import { app } from "api/app";
 import { makeOpenBusiness } from "api/tests/calls";
 import { fakeGoogle } from "api/tests/fake-google";
@@ -9,6 +9,8 @@ import { openCall } from "../api.ts";
 import { startCall } from "../receptionist/call.ts";
 import { createAgentTools } from "../receptionist/tools.ts";
 import { endCall } from "../session/end-call.ts";
+
+initializeLogger({ pretty: false, level: "silent" });
 
 /** Wednesday 7 October 2026, 10:00 in New York. */
 beforeEach(() => {
@@ -30,7 +32,7 @@ async function answerCall(callerPhone: string | null = "+14155550123") {
     },
     throughApp,
   );
-  const call = startCall(opened, api);
+  const call = startCall(opened, api, log());
   const tools = createAgentTools(call);
   if (!("checkAvailability" in tools)) throw new Error("this business has a service");
   const run = { ctx: { speechHandle: {} } } as never;
@@ -124,7 +126,6 @@ describe("the end of a call", () => {
       { question: "Is there parking?", callerName: null, transcriptExcerpt: null },
       run,
     );
-    vi.spyOn(console, "error").mockImplementation(() => {});
     let savedFirst: unknown;
 
     await endCall(call, history, voice.CloseReason.PARTICIPANT_DISCONNECTED, async () => {

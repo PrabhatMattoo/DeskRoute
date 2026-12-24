@@ -1,3 +1,6 @@
+import { Temporal } from "temporal-polyfill";
+import type { BusyRange } from "../providers/calendar.ts";
+import { WEEKDAYS } from "./schemas.ts";
 import type {
   BookingPolicy,
   BusinessHours,
@@ -15,9 +18,6 @@ import type {
 const GRID_MINUTES = 15;
 
 const MINUTE_MS = 60_000;
-const DAY_MS = 86_400_000;
-
-const WEEKDAY_BY_INDEX: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 export type Slot = {
   /** When the caller's appointment starts. */
@@ -31,84 +31,33 @@ export type Slot = {
   dateIso: string;
 };
 
-export type BusyRange = { start: Date; end: Date };
-
 export type PartOfDay = "morning" | "afternoon" | "evening";
 
-/** Always an explicit `timeZone`: the worker runs in UTC and the business does not. */
-function zonedParts(instant: Date, timeZone: string) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hour12: false,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  ) as Record<string, string>;
+const inZone = (instant: Date, timeZone: string) =>
+  Temporal.Instant.fromEpochMilliseconds(instant.getTime()).toZonedDateTimeISO(timeZone);
 
-  return {
-    year: Number(parts.year),
-    month: Number(parts.month),
-    day: Number(parts.day),
-    // Some ICU builds render midnight as hour 24 rather than 00.
-    hour: Number(parts.hour) % 24,
-    minute: Number(parts.minute),
-    second: Number(parts.second),
-  };
-}
-
-/** How far the zone is from UTC at a given instant, in milliseconds. */
-function offsetMsAt(instant: Date, timeZone: string): number {
-  const p = zonedParts(instant, timeZone);
-  const asIfUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return asIfUtc - instant.getTime();
-}
-
-/**
- * "2026-08-19" + "09:00" in a zone to the matching UTC instant. Two passes,
- * because the offset depends on the instant still being solved for.
- */
+/** "2026-08-19" + "09:00" in a zone to the instant it names. */
 export function zonedWallClockToUtc(
   dateIso: string,
   hhmm: string,
   timeZone: string,
 ): Date {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const [hour, minute] = hhmm.split(":").map(Number);
-
-  const naive = Date.UTC(year!, month! - 1, day!, hour!, minute!);
-  const firstPass = naive - offsetMsAt(new Date(naive), timeZone);
-  const corrected = naive - offsetMsAt(new Date(firstPass), timeZone);
-
-  return new Date(corrected);
+  const local = Temporal.PlainDateTime.from(`${dateIso}T${hhmm}`);
+  return new Date(local.toZonedDateTime(timeZone).epochMilliseconds);
 }
 
 /** The local calendar date of an instant, "YYYY-MM-DD". */
 export function localDateIso(instant: Date, timeZone: string): string {
-  const p = zonedParts(instant, timeZone);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+  return inZone(instant, timeZone).toPlainDate().toString();
 }
 
-/** Pure calendar arithmetic on a date string — no timezone involved. */
 export function addDays(dateIso: string, days: number): string {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year!, month! - 1, day!) + days * DAY_MS);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(
-    shifted.getUTCDate(),
-  )}`;
+  return Temporal.PlainDate.from(dateIso).add({ days }).toString();
 }
 
-export function weekdayOf(dateIso: string): Weekday {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  return WEEKDAY_BY_INDEX[new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay()]!;
+/** Temporal counts the days of a week from Monday. */
+function weekdayOf(dateIso: string): Weekday {
+  return WEEKDAYS[Temporal.PlainDate.from(dateIso).dayOfWeek - 1]!;
 }
 
 /** An exception replaces the weekly pattern outright, which is what makes a
@@ -116,7 +65,7 @@ export function weekdayOf(dateIso: string): Weekday {
 export function intervalsForDate(hours: BusinessHours, dateIso: string): TimeInterval[] {
   const exception = hours.exceptions.find((e) => e.date === dateIso);
   if (exception) return exception.intervals;
-  return hours.weekly[weekdayOf(dateIso)] ?? [];
+  return hours.weekly[weekdayOf(dateIso)];
 }
 
 export function isOpenOn(hours: BusinessHours, dateIso: string): boolean {
@@ -194,7 +143,7 @@ export function generateCandidateSlots({
 
         if (partOfDay) {
           const [from, to] = PART_OF_DAY_RANGES[partOfDay];
-          const hour = zonedParts(appointmentStart, timeZone).hour;
+          const hour = inZone(appointmentStart, timeZone).hour;
           if (hour < from || hour >= to) continue;
         }
 
@@ -225,8 +174,6 @@ export function generateCandidateSlots({
 
 /** Compares the padded block, not the appointment: cleanup is a real conflict. */
 export function filterByBusy(slots: Slot[], busy: BusyRange[]): Slot[] {
-  if (busy.length === 0) return slots;
-
   return slots.filter((slot) =>
     busy.every(
       (b) =>

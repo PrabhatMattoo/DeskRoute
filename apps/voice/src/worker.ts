@@ -3,11 +3,10 @@ import {
   ServerOptions,
   cli,
   defineAgent,
+  log,
   voice,
   type JobContext,
-  type VAD,
 } from "@livekit/agents";
-import * as silero from "@livekit/agents-plugin-silero";
 import { parseResponse } from "hono/client";
 import { openCall } from "./api.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
@@ -21,23 +20,18 @@ const CANNOT_ANSWER =
   "We can't take your call right now. Please call back in a few minutes.";
 
 /** LiveKit gives each call a process of its own, so this holds one call. */
-type ProcessData = {
-  vad: VAD;
-  live?: {
-    call: Call;
-    callId: string;
-    session: voice.AgentSession;
-    closeReason: voice.CloseEvent["reason"] | null;
-    metrics: CallMetrics;
-  };
+type LiveCall = {
+  call: Call;
+  session: voice.AgentSession;
+  closeReason: voice.CloseEvent["reason"] | null;
+  metrics: CallMetrics;
 };
+
+type ProcessData = { live?: LiveCall };
 
 /** Says one sentence and hangs up, so a caller never hears silence. */
 async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise<void> {
-  const { sessionOptions, inputOptions } = buildSessionConfig({
-    isTest,
-    vad: ctx.proc.userData.vad,
-  });
+  const { sessionOptions, inputOptions } = buildSessionConfig({ isTest });
   const session = new voice.AgentSession(sessionOptions);
   await session.start({
     agent: new voice.Agent({ instructions: "" }),
@@ -50,34 +44,33 @@ async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise
 }
 
 /** A reply is scheduled, allowed and then spoken. Each failure sounds like silence, so these events name it. */
-function logSpeech(session: voice.AgentSession, callId: string): void {
+function logSpeech(session: voice.AgentSession, call: Call): void {
   session.on(voice.AgentSessionEventTypes.SpeechCreated, ({ source, userInitiated }) => {
-    console.log(`[speech] created call=${callId} source=${source} user=${userInitiated}`);
+    call.log.info({ source, userInitiated }, "Scheduled a reply");
   });
   session.on(voice.AgentSessionEventTypes.AgentFalseInterruption, () => {
-    console.warn(`[speech] cut off by something other than the caller call=${callId}`);
+    call.log.warn("Stopped speaking for something other than the caller");
   });
   session.on(voice.AgentSessionEventTypes.Error, ({ error, source }) => {
-    const cause = "error" in error ? error.error : error;
-    console.error(
-      `[worker] pipeline error call=${callId} type=${error.type} ` +
-        `source=${String(source?.label ?? "unknown")} recoverable=${error.recoverable}:`,
-      cause,
+    call.log.error(
+      {
+        err: "error" in error ? error.error : error,
+        type: error.type,
+        source: String(source?.label ?? "unknown"),
+        recoverable: error.recoverable,
+      },
+      "Failed in the speech pipeline",
     );
   });
 }
 
 export default defineAgent<ProcessData>({
-  prewarm: async (proc) => {
-    proc.userData.vad = await silero.VAD.load();
-  },
-
   entry: async (ctx) => {
     await ctx.connect();
     const { attributes } = await ctx.waitForParticipant();
     const joined = whoIsCalling(attributes);
     if (!joined) {
-      console.error("[worker] nobody can be answered, the call names no number");
+      log().error("Could not answer a call that names no number");
       ctx.shutdown("the call names no number");
       return;
     }
@@ -89,27 +82,29 @@ export default defineAgent<ProcessData>({
       const { opened, api } = await openCall(
         isTest ? joined : { callId, roomName: ctx.room.name ?? "", ...joined },
       );
-      call = startCall(opened, api);
+      call = startCall(
+        opened,
+        api,
+        log().child({ callId, businessId: opened.business.id }),
+      );
     } catch (err) {
-      console.error("[worker] could not open the call:", err);
+      log().error({ err, callId }, "Could not open the call");
       await apologise(ctx, isTest);
       return;
     }
 
     const { sessionOptions, inputOptions } = buildSessionConfig({
       isTest,
-      vad: ctx.proc.userData.vad,
       keyterms: buildKeyterms(
         call.business.name,
         call.services.map((s) => s.name),
       ),
     });
     const session = new voice.AgentSession(sessionOptions);
-    const live = {
+    const live: LiveCall = {
       call,
-      callId,
       session,
-      closeReason: null as voice.CloseEvent["reason"] | null,
+      closeReason: null,
       metrics: new CallMetrics(),
     };
     ctx.proc.userData.live = live;
@@ -122,7 +117,7 @@ export default defineAgent<ProcessData>({
     session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
       live.metrics.record(metrics);
     });
-    logSpeech(session, callId);
+    logSpeech(session, call);
 
     await session.start({
       agent: new ReceptionistAgent(call),
@@ -137,17 +132,19 @@ export default defineAgent<ProcessData>({
     try {
       await parseResponse(call.api.recording.$post());
     } catch (err) {
-      console.error("[worker] could not start the recording:", err);
+      call.log.error({ err }, "Could not start the recording");
     }
   },
 
   onSessionEnd: async (ctx) => {
     const { live } = ctx.proc.userData;
     if (!live) return;
-    const { call, callId, session, closeReason, metrics } = live;
-    metrics.logSummary(callId, call.business.id);
+    const { call, session, closeReason, metrics } = live;
     await endCall(call, session.history, closeReason);
-    console.log(`[worker] finished the call ${callId}`);
+    call.log.info(
+      { turns: metrics.turnCount, latency: metrics.report() },
+      "Finished the call",
+    );
   },
 });
 

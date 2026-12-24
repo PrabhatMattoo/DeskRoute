@@ -2,9 +2,10 @@ import { serve } from "@hono/node-server";
 import { env } from "./env.ts";
 import { app } from "./app.ts";
 import { closeDb } from "./db/client.ts";
+import { log } from "./log.ts";
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT}`);
+  log.info({ port: env.PORT }, "Started the API");
 });
 
 /**
@@ -17,10 +18,10 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   // A second Ctrl-C while the first is still draining should not start a race.
   if (closing) return;
   closing = true;
-  console.log(`[server] ${signal} received, shutting down`);
+  log.info({ signal }, "Began shutting down");
 
   const timer = setTimeout(() => {
-    console.error("[server] did not close in 5s, exiting anyway");
+    log.error("Could not close in 5 seconds");
     process.exit(1);
   }, 5_000);
   timer.unref();
@@ -31,7 +32,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
     });
     await closeDb();
   } catch (err) {
-    console.error("[server] error during shutdown:", err);
+    log.error({ err }, "Could not shut down cleanly");
     process.exit(1);
   }
 

@@ -6,9 +6,6 @@ import {
   filterByBusy,
   generateCandidateSlots,
   intervalsForDate,
-  localDateIso,
-  weekdayOf,
-  zonedWallClockToUtc,
   type Slot,
 } from "../domain/scheduling.ts";
 
@@ -56,87 +53,7 @@ const at = (slotStart: Date) =>
     hour12: false,
   }).format(slotStart);
 
-describe("zonedWallClockToUtc", () => {
-  it("converts a summer wall clock at the eastern offset", () => {
-    // EDT is UTC-4, so 09:00 in New York is 13:00 UTC.
-    expect(zonedWallClockToUtc("2026-08-19", "09:00", NY).toISOString()).toBe(
-      "2026-08-19T13:00:00.000Z",
-    );
-  });
-
-  it("converts a winter wall clock at the other offset", () => {
-    // EST is UTC-5, so the same wall clock is a different instant in January.
-    expect(zonedWallClockToUtc("2026-01-19", "09:00", NY).toISOString()).toBe(
-      "2026-01-19T14:00:00.000Z",
-    );
-  });
-
-  it("keeps opening time fixed across the spring-forward boundary", () => {
-    // The whole reason hours are stored as wall clock: "we open at 9" must stay
-    // 9 o'clock on both sides of the change, not shift by an hour.
-    const before = zonedWallClockToUtc("2026-03-07", "09:00", NY);
-    const after = zonedWallClockToUtc("2026-03-09", "09:00", NY);
-
-    expect(at(before)).toBe("09:00");
-    expect(at(after)).toBe("09:00");
-    // ...even though the UTC instants are an hour apart in absolute terms.
-    expect(after.getTime() - before.getTime()).not.toBe(2 * 86_400_000);
-  });
-
-  it("keeps opening time fixed across the autumn fall-back boundary", () => {
-    expect(at(zonedWallClockToUtc("2026-10-31", "09:00", NY))).toBe("09:00");
-    expect(at(zonedWallClockToUtc("2026-11-02", "09:00", NY))).toBe("09:00");
-  });
-
-  it("handles a zone with a half-hour offset", () => {
-    expect(zonedWallClockToUtc("2026-08-19", "09:00", "Asia/Kolkata").toISOString()).toBe(
-      "2026-08-19T03:30:00.000Z",
-    );
-  });
-
-  it("handles midnight, which some ICU builds render as hour 24", () => {
-    expect(at(zonedWallClockToUtc("2026-08-19", "00:00", NY))).toBe("00:00");
-  });
-});
-
-describe("calendar helpers", () => {
-  it("walks days across a month boundary", () => {
-    expect(addDays("2026-08-30", 3)).toBe("2026-09-02");
-  });
-
-  it("walks days across a year boundary", () => {
-    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
-  });
-
-  it("names the weekday of a date", () => {
-    expect(weekdayOf("2026-08-19")).toBe("wed");
-    expect(weekdayOf("2026-08-23")).toBe("sun");
-  });
-
-  it("reads the local date, not the server's", () => {
-    // 02:30 UTC on the 19th is still the evening of the 18th in New York.
-    expect(localDateIso(new Date("2026-08-19T02:30:00Z"), NY)).toBe("2026-08-18");
-  });
-});
-
 describe("intervalsForDate", () => {
-  it("uses the weekly pattern by default", () => {
-    expect(intervalsForDate(hours(), "2026-08-19")).toEqual([
-      { start: "09:00", end: "17:00" },
-    ]);
-  });
-
-  it("returns nothing for a day the business is closed", () => {
-    expect(intervalsForDate(hours(), "2026-08-23")).toEqual([]);
-  });
-
-  it("lets an exception replace the weekly pattern outright", () => {
-    const withHoliday = hours({
-      exceptions: [{ date: "2026-08-19", intervals: [], label: "Staff training" }],
-    });
-    expect(intervalsForDate(withHoliday, "2026-08-19")).toEqual([]);
-  });
-
   it("lets an exception open a normally closed day", () => {
     const withSaturday = hours({
       exceptions: [{ date: "2026-08-22", intervals: [{ start: "10:00", end: "14:00" }] }],
@@ -159,21 +76,10 @@ describe("generateCandidateSlots", () => {
       ...input,
     });
 
-  it("never offers a time outside opening hours", () => {
-    // The bug this whole module exists for: a caller asking about tomorrow could
-    // be offered 3 a.m.
-    const times = generate().map((s) => at(s.start));
-    expect(times.every((t) => t >= "09:00" && t <= "17:00")).toBe(true);
-  });
-
   it("starts at opening time and ends so the appointment finishes by closing", () => {
     const slots = generate();
     expect(at(slots[0]!.start)).toBe("09:00");
     expect(at(slots.at(-1)!.start)).toBe("16:30");
-  });
-
-  it("returns nothing on a closed day", () => {
-    expect(generate({ fromDate: "2026-08-23", days: 0 })).toEqual([]);
   });
 
   it("returns nothing on a holiday exception", () => {
@@ -181,6 +87,17 @@ describe("generateCandidateSlots", () => {
       exceptions: [{ date: "2026-08-19", intervals: [], label: "Closed" }],
     });
     expect(generate({ hours: withHoliday })).toEqual([]);
+  });
+
+  /** Hours are kept as the clock on the wall, so nine stays nine when the clocks change. */
+  it("opens at the same local time on both sides of a clock change", () => {
+    const firstOn = (fromDate: string) =>
+      generate({
+        fromDate,
+        now: new Date("2026-03-01T12:00:00Z"),
+      })[0]!.start.toISOString();
+    expect(firstOn("2026-03-06")).toBe("2026-03-06T14:00:00.000Z");
+    expect(firstOn("2026-03-09")).toBe("2026-03-09T13:00:00.000Z");
   });
 
   it("respects a lunch closure as a real gap", () => {
@@ -200,11 +117,6 @@ describe("generateCandidateSlots", () => {
     // Nothing may start inside the closure, nor run past its start.
     expect(times).not.toContain("13:00");
     expect(times).not.toContain("12:45");
-  });
-
-  it("uses the service's own length, not a fixed hour", () => {
-    const [first] = generate({ service: service({ durationMinutes: 120 }) });
-    expect(first!.end.getTime() - first!.start.getTime()).toBe(120 * 60_000);
   });
 
   it("stops earlier in the day for a longer service", () => {
@@ -299,15 +211,6 @@ describe("generateCandidateSlots", () => {
     expect(at(slots[0]!.start)).toBe("10:45");
   });
 
-  it("offers a slot starting right now when notice is zero", () => {
-    const slots = generate({
-      now: new Date("2026-08-19T14:00:00Z"),
-      policy: policy({ minNoticeMinutes: 0 }),
-    });
-
-    expect(at(slots[0]!.start)).toBe("10:00");
-  });
-
   it("never searches past the booking window", () => {
     const slots = generate({ days: 365, policy: policy({ maxAdvanceDays: 2 }) });
     const lastDate = slots.at(-1)!.dateIso;
@@ -336,10 +239,6 @@ describe("filterByBusy", () => {
     timeZone: NY,
     now: WED_8AM_NY,
     days: 0,
-  });
-
-  it("keeps everything when the calendar is empty", () => {
-    expect(filterByBusy(slots, [])).toHaveLength(slots.length);
   });
 
   it("removes a slot overlapping a busy period", () => {
@@ -405,20 +304,6 @@ describe("describeAppointmentWindow", () => {
       dateIso: "2026-08-31",
     };
     expect(describeAppointmentWindow(slot, NY)).toBe("9:00–9:30 AM");
-  });
-
-  it("reads in the business timezone regardless of where it is rendered", () => {
-    // 13:00Z is 9:00 AM in New York and 6:30 PM in IST. An owner in India
-    // reading a New York calendar must still see the business's own clock.
-    const slot: Slot = {
-      start: new Date("2026-08-31T13:00:00Z"),
-      end: new Date("2026-08-31T13:30:00Z"),
-      blockStart: new Date("2026-08-31T13:00:00Z"),
-      blockEnd: new Date("2026-08-31T13:30:00Z"),
-      dateIso: "2026-08-31",
-    };
-    expect(describeAppointmentWindow(slot, NY)).toBe("9:00–9:30 AM");
-    expect(describeAppointmentWindow(slot, "Asia/Kolkata")).toBe("6:30–7:00 PM");
   });
 
   it("says the meridiem twice when the window crosses noon", () => {

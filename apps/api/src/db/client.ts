@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { env } from "../env.ts";
+import { log } from "../log.ts";
 
 /** Without TCP probes the network drops idle sockets, and `pg` hands out a dead client. */
 const pool = new Pool({
@@ -15,7 +16,7 @@ const pool = new Pool({
 });
 
 pool.on("error", (err) => {
-  console.error("[db] idle client error:", err.message);
+  log.warn({ err }, "Lost an idle database connection");
 });
 
 export const db = drizzle(pool);
