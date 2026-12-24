@@ -1,8 +1,8 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import type { BusinessHours } from "@receptionist/shared";
-import { db } from "../db/client.js";
-import { calls, escalations, appointments } from "../db/schema.js";
-import { isAfterHours } from "../domain/business-hours.js";
+import { db } from "../db/client.ts";
+import { calls, escalations, appointments } from "../db/schema.ts";
+import { isAfterHours } from "../domain/business-hours.ts";
 
 /**
  * Counted in memory because opening hours are jsonb read in the agent's own

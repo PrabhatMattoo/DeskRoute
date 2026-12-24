@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { knowledgeItems, escalations } from "../db/schema.js";
-import type { EscalationRow } from "./escalations.js";
+import { db } from "../db/client.ts";
+import { knowledgeItems, escalations } from "../db/schema.ts";
+import type { EscalationRow } from "./escalations.ts";
 
 export type KnowledgeItemRow = typeof knowledgeItems.$inferSelect;
 

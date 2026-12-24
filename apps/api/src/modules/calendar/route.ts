@@ -1,13 +1,13 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.js";
-import { auth } from "@receptionist/core/auth.js";
-import { listOwnedCalendars } from "@receptionist/core/providers/calendar.js";
-import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.js";
-import { updateAgent } from "@receptionist/core/repositories/agents.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import { auth } from "@receptionist/core/auth.ts";
+import { listOwnedCalendars } from "@receptionist/core/providers/calendar.ts";
+import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.ts";
+import { updateAgent } from "@receptionist/core/repositories/agents.ts";
 import { CALENDAR_SCOPES } from "@receptionist/shared";
-import { calendarSelectSchema } from "../../schemas.js";
-import type { AppEnv } from "../../types.js";
-import { body } from "../../validate.js";
+import { calendarSelectSchema } from "../../schemas.ts";
+import type { AppEnv } from "../../types.ts";
+import { body } from "../../validate.ts";
 
 /** Every calendar a booking could go into today, asked of Google rather than remembered. */
 async function listBookableCalendars(userId: string, headers: Headers) {

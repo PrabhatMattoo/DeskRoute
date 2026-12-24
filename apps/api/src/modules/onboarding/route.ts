@@ -1,19 +1,19 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
 import {
   createAgent,
   addPhoneNumber,
   getAgentByOwner,
-} from "@receptionist/core/repositories/agents.js";
-import { replaceServices } from "@receptionist/core/repositories/services.js";
+} from "@receptionist/core/repositories/agents.ts";
+import { replaceServices } from "@receptionist/core/repositories/services.ts";
 import {
   searchPhoneNumbers,
   purchasePhoneNumber,
   releasePhoneNumber,
-} from "@receptionist/core/providers/telephony.js";
-import type { UserEnv } from "../../types.js";
-import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.js";
-import { body, query } from "../../validate.js";
+} from "@receptionist/core/providers/telephony.ts";
+import type { UserEnv } from "../../types.ts";
+import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.ts";
+import { body, query } from "../../validate.ts";
 
 export const onboarding = new Hono<UserEnv>()
   /** Outside requireAgent, which 404s exactly when the answer is no. */

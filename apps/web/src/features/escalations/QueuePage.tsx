@@ -63,9 +63,9 @@ export function QueuePage() {
         }),
       ),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: keys.escalationsAll })
-      qc.invalidateQueries({ queryKey: keys.metricsAll })
-      qc.invalidateQueries({ queryKey: keys.knowledge })
+      void qc.invalidateQueries({ queryKey: keys.escalationsAll })
+      void qc.invalidateQueries({ queryKey: keys.metricsAll })
+      void qc.invalidateQueries({ queryKey: keys.knowledge })
       setAnswer('')
       const next = queue[index + 1]
       const p = new URLSearchParams(params)

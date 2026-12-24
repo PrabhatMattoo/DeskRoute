@@ -1,9 +1,10 @@
 import { zValidator } from "@hono/zod-validator";
-import type { ZodError, ZodType } from "zod";
-import { ApiError, type FieldLocation } from "@receptionist/core/api-error.js";
+import type { ZodType } from "zod";
+import type { $ZodIssue } from "zod/v4/core";
+import { ApiError, type FieldLocation } from "@receptionist/core/api-error.ts";
 
-function refuse(error: ZodError, locate: (path: string) => FieldLocation): never {
-  const errors = error.issues.map((issue) => ({
+function refuse(issues: $ZodIssue[], locate: (path: string) => FieldLocation): never {
+  const errors = issues.map((issue) => ({
     detail: issue.message,
     ...locate(issue.path.join("/")),
   }));
@@ -12,10 +13,11 @@ function refuse(error: ZodError, locate: (path: string) => FieldLocation): never
 
 export const body = <T extends ZodType>(schema: T) =>
   zValidator("json", schema, (result) => {
-    if (!result.success) refuse(result.error, (path) => ({ pointer: `#/${path}` }));
+    if (!result.success)
+      refuse(result.error.issues, (path) => ({ pointer: `#/${path}` }));
   });
 
 export const query = <T extends ZodType>(schema: T) =>
   zValidator("query", schema, (result) => {
-    if (!result.success) refuse(result.error, (path) => ({ parameter: path }));
+    if (!result.success) refuse(result.error.issues, (path) => ({ parameter: path }));
   });

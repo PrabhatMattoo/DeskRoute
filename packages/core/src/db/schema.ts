@@ -19,7 +19,7 @@ import {
   type BusinessHours,
   type PhoneNumberProvider,
 } from "@receptionist/shared";
-import { account, user } from "./auth-schema.js";
+import { account, user } from "./auth-schema.ts";
 
 export type {
   Service,

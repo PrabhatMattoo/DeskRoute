@@ -54,7 +54,7 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 | Layer | Technology |
 |---|---|
 | API server | Hono (Node.js, ESM), typed end to end with the Hono RPC client |
-| Database | Postgres 17 + Drizzle ORM |
+| Database | Postgres 18 + Drizzle ORM |
 | Auth | Better Auth, in your own database |
 | Voice pipeline | LiveKit Agents SDK |
 | STT | AssemblyAI universal-3-5-pro (LiveKit Inference) |
@@ -70,18 +70,18 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 | UI | Tailwind v4 + shadcn/ui on Base UI primitives |
 | Design tokens | A warm LCH ladder from one anchor and a contrast dial, with laws and contrast floors enforced by test |
 | Data fetching | TanStack Query v5 |
-| Tests | Vitest + Docker `postgres:17-alpine` |
+| Tests | Vitest, with the same Docker Postgres |
 
 ## Getting started
 
 ### Prerequisites
 
-- Node.js 22.22+
+- Node.js 24
 - A [LiveKit Cloud](https://cloud.livekit.io) project with a US phone number purchased and a SIP dispatch rule configured
 - A Google OAuth client, to book into Google Calendar and to sign in with Google. [Setting one up](#google) takes about five minutes
 - A [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket, only if you want call recordings
 - An [OpenRouter](https://openrouter.ai) API key, only when `LLM_PROVIDER=openrouter`
-- [Docker](https://www.docker.com), for the development and test databases
+- [Docker](https://www.docker.com), for the development database
 
 ### Install
 
@@ -100,7 +100,7 @@ Each package ships an `.env.example` beside it. Copy each to `.env` and fill it 
 **`apps/api/.env`** and **`apps/voice/.env`** share the first block:
 
 ```env
-DATABASE_URL=                  # postgresql://deskroute:deskroute@localhost:5432/deskroute
+DATABASE_URL=postgresql://deskroute:deskroute@localhost:5442/deskroute
 LIVEKIT_URL=                   # wss://your-project.livekit.cloud
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
@@ -134,7 +134,7 @@ OPENROUTER_API_KEY=            # required when LLM_PROVIDER=openrouter
 OPENROUTER_BASE_URL=           # https://openrouter.ai/api/v1
 ```
 
-**`packages/core/.env`** holds `DATABASE_URL` alone, for `drizzle-kit`. The dashboard needs no settings of its own.
+The dashboard needs no settings of its own.
 
 ### Google
 
@@ -146,25 +146,15 @@ OPENROUTER_BASE_URL=           # https://openrouter.ai/api/v1
 
 Google warns that it hasn't verified the app when you connect. It is your own app, so choose **Advanced** and continue.
 
-### Database
-
-```bash
-docker compose up -d   # dev Postgres on 5432
-pnpm db:migrate        # apply the migration chain to DATABASE_URL
-```
-
-`pnpm db:generate` writes a new migration from schema changes.
-
 ### Run
 
 ```bash
-pnpm dev            # runs all three below at once via concurrently
-
-# …or run them in separate terminals:
-pnpm dev:api        # API server → http://localhost:8080
-pnpm dev:voice      # LiveKit worker — keep running alongside the API
-pnpm dev:web        # Admin dashboard → http://localhost:5173
+pnpm dev
 ```
+
+That one command starts Postgres in Docker, applies the migrations, and runs the API, the LiveKit worker and the dashboard on your machine, where a change to the code reloads at once. The dashboard is at http://localhost:5173.
+
+`pnpm test` runs every test against a database of its own in the same Postgres, so `pnpm db:up` has to have run. `pnpm db:generate` writes a new migration from schema changes.
 
 Open the dashboard and create your account. The first person to sign up owns the install, and sign-up closes behind them. If you lose the password, `pnpm reset-password` sets a new one.
 

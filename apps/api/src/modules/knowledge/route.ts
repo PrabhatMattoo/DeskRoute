@@ -1,9 +1,9 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.js";
+import type { AppEnv } from "../../types.ts";
 import {
   listKnowledge,
   deleteKnowledge,
-} from "@receptionist/core/repositories/knowledge.js";
+} from "@receptionist/core/repositories/knowledge.ts";
 
 export const knowledge = new Hono<AppEnv>()
   .get("/", async (c) => c.json(await listKnowledge(c.get("agent").id)))

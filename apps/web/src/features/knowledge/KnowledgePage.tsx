@@ -31,7 +31,7 @@ export function KnowledgePage() {
     mutationFn: (id: string) =>
       parseResponse(client.admin.knowledge[':id'].$delete({ param: { id } })),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: keys.knowledge })
+      void qc.invalidateQueries({ queryKey: keys.knowledge })
       toast.success('Answer deleted')
     },
   })

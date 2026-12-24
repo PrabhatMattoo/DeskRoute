@@ -1,8 +1,9 @@
-import { llm, voice } from "@livekit/agents";
-import type { AgentDeps } from "./deps.js";
-import { buildSystemPrompt } from "./prompt.js";
-import { createAgentTools } from "./tools.js";
-import { suppressSpeechOnToolTurns } from "./speech-guard.js";
+import type { llm } from "@livekit/agents";
+import { voice } from "@livekit/agents";
+import type { AgentDeps } from "./deps.ts";
+import { buildSystemPrompt } from "./prompt.ts";
+import { createAgentTools } from "./tools.ts";
+import { suppressSpeechOnToolTurns } from "./speech-guard.ts";
 
 /**
  * Its own module with no side effects: `worker.ts` calls `cli.runApp()` at the

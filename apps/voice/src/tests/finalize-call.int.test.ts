@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { getCallById } from "@receptionist/core/repositories/calls.js";
-import { makeAgent, makeCall } from "@receptionist/core/tests/factories.js";
-import { finalizeCall } from "../session/finalize-call.js";
+import { getCallById } from "@receptionist/core/repositories/calls.ts";
+import { makeAgent, makeCall } from "@receptionist/core/tests/factories.ts";
+import { finalizeCall } from "../session/finalize-call.ts";
 
 const TRANSCRIPT = [
   { role: "assistant" as const, text: "Thanks for calling, how can I help?" },

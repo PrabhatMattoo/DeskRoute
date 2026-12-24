@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
-import { env } from "./env.js";
-import { createApp } from "./app.js";
-import { closeDb } from "@receptionist/core/db/client.js";
+import { env } from "./env.ts";
+import { createApp } from "./app.ts";
+import { closeDb } from "@receptionist/core/db/client.ts";
 
 const app = createApp();
 

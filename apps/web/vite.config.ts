@@ -1,7 +1,7 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import path from 'path'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -9,10 +9,9 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:8080' } },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@receptionist/shared': path.resolve(
-        __dirname,
-        '../../packages/shared/src/index.ts',
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@receptionist/shared': fileURLToPath(
+        new URL('../../packages/shared/src/index.ts', import.meta.url),
       ),
     },
   },

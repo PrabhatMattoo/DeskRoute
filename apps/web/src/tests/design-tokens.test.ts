@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 /* The colour contract: relationships rather than constants, so a change of
    contrast passes and a broken ladder does not. */
 
-const root = process.cwd()
+const root = join(import.meta.dirname, '../..')
 const css = readFileSync(join(root, 'src/index.css'), 'utf8')
 
 /* Parsing */

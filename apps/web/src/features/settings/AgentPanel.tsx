@@ -76,7 +76,7 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
         client.admin.settings.$patch({ json: { business: { recordCalls: next } } }),
       ),
     onSuccess: (_data, next) => {
-      qc.invalidateQueries({ queryKey: keys.settings })
+      void qc.invalidateQueries({ queryKey: keys.settings })
       toast.success(next ? 'Calls are recorded' : 'Calls are no longer recorded')
     },
     onError: (_err, next) => setRecordCalls(!next),

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { appointments } from "../db/schema.js";
-import { EXCLUSION_VIOLATION, violates } from "../db/pg-error.js";
+import { db } from "../db/client.ts";
+import { appointments } from "../db/schema.ts";
+import { EXCLUSION_VIOLATION, violates } from "../db/pg-error.ts";
 
 export type AppointmentRow = typeof appointments.$inferSelect;
 
@@ -57,7 +57,7 @@ export async function createAppointment(
         externalEventId: input.externalEventId ?? null,
       })
       .returning();
-    return rows[0];
+    return rows[0]!;
   } catch (err) {
     if (isSlotTaken(err)) throw new SlotTaken();
     throw err;

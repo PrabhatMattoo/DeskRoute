@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { periodStart } from "../domain/business-hours.js";
+import { periodStart } from "../domain/business-hours.ts";
 
 describe("periodStart", () => {
   it("starts today at midnight where the agent is", () => {

@@ -75,7 +75,7 @@ export function CallsTable() {
     if (!node || !hasNextPage) return
     const obs = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting && !isFetchingNextPage) fetchNextPage()
+        if (entry?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
       },
       { rootMargin: '200px' },
     )

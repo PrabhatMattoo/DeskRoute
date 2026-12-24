@@ -34,7 +34,10 @@ export function SignInPage() {
 
   const signIn = useMutation({
     mutationFn: async (form: FormData) => {
-      const text = (name: string) => String(form.get(name) ?? '')
+      const text = (name: string) => {
+        const value = form.get(name)
+        return typeof value === 'string' ? value : ''
+      }
       const credentials = { email: text('email'), password: text('password') }
       const { error } = registrationOpen
         ? await authClient.signUp.email({ ...credentials, name: text('name') })

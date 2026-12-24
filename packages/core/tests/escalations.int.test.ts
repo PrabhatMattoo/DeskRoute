@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { createEscalation, getEscalationById } from "../src/repositories/escalations.js";
-import { db } from "../src/db/client.js";
-import { escalations } from "../src/db/schema.js";
+import { createEscalation, getEscalationById } from "../src/repositories/escalations.ts";
+import { db } from "../src/db/client.ts";
+import { escalations } from "../src/db/schema.ts";
 import { eq, sql } from "drizzle-orm";
 
 const RACE_WIDTH = 8;
@@ -15,7 +15,7 @@ beforeAll(async () => {
     Array.from({ length: RACE_WIDTH }, () => db.execute(sql`SELECT pg_sleep(0.15)`)),
   );
 });
-import { makeAgent, makeCall } from "./factories.js";
+import { makeAgent, makeCall } from "./factories.ts";
 
 /** Concurrent by necessity: a sequential version of this passes either way. */
 describe("createEscalation", () => {

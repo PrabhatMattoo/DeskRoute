@@ -1,17 +1,17 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.js";
+import type { AppEnv } from "../../types.ts";
 import {
   addPhoneNumber,
   listPhoneNumbers,
   removePhoneNumber,
-} from "@receptionist/core/repositories/agents.js";
+} from "@receptionist/core/repositories/agents.ts";
 import {
   searchPhoneNumbers,
   purchasePhoneNumber,
   releasePhoneNumber,
-} from "@receptionist/core/providers/telephony.js";
-import { areaCodeQuerySchema, phoneProvisionSchema } from "../../schemas.js";
-import { body, query } from "../../validate.js";
+} from "@receptionist/core/providers/telephony.ts";
+import { areaCodeQuerySchema, phoneProvisionSchema } from "../../schemas.ts";
+import { body, query } from "../../validate.ts";
 
 export const telephony = new Hono<AppEnv>()
   .get("/search", query(areaCodeQuerySchema), async (c) =>

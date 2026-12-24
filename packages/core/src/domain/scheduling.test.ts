@@ -13,7 +13,7 @@ import {
   weekdayOf,
   zonedWallClockToUtc,
   type Slot,
-} from "./scheduling.js";
+} from "./scheduling.ts";
 
 const NY = "America/New_York";
 

@@ -4,8 +4,8 @@ import {
   replaceServices,
   updateService,
   listServices,
-} from "../src/repositories/services.js";
-import { makeAgent } from "./factories.js";
+} from "../src/repositories/services.ts";
+import { makeAgent } from "./factories.ts";
 
 /**
  * `checkAvailability` offers the catalogue by name, so a name reaching two rows

@@ -3,25 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
-    "start": "tsx src/index.ts",
-    "reset-password": "tsx --env-file-if-exists=.env src/reset-password.ts",
+    "dev": "node --env-file=.env --watch src/index.ts",
+    "start": "node src/index.ts",
+    "reset-password": "node --env-file-if-exists=.env src/reset-password.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hono/node-server": "2.0.4",
-    "@hono/zod-validator": "0.9.1",
-    "@livekit/protocol": "1.50.4",
+    "@hono/node-server": "2.1.13",
+    "@hono/zod-validator": "0.9.2",
+    "@livekit/protocol": "1.56.0",
     "@receptionist/core": "workspace:*",
     "@receptionist/shared": "workspace:*",
-    "hono": "4.12.23",
-    "livekit-server-sdk": "2.17.0",
-    "zod": "3.25.76"
+    "hono": "4.13.28",
+    "livekit-server-sdk": "2.21.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "24.13.1",
-    "tsx": "4.22.4",
-    "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

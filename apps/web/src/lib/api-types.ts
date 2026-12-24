@@ -1,5 +1,5 @@
 import type { InferResponseType } from 'hono/client'
-import { client } from './client'
+import type { client } from './client'
 
 /** The response shapes, inferred from the handlers so a route change surfaces here. */
 

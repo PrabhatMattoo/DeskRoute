@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-/**
- * One declaration per shape. The API validates with the schema, every package
- * reads the type `z.infer` derives from it, and the defaults come out of it too.
- */
+/** No field here has a default: under Zod 4 a partial schema fills defaults in, so a change of one field resets the rest. */
 
 /** Sanity rails on what a request can carry, not product limits. */
 const capped = (characters: number) =>
@@ -28,20 +25,16 @@ const EXTRA_TIME = "Extra time can be up to 480 minutes.";
 
 export const serviceDraftSchema = z.object({
   name: shortText.trim().min(1, "Give the service a name."),
-  price: shortText.default(""),
+  price: shortText,
   description: longText.optional(),
   // A full day. Anything longer is a typo rather than an appointment.
-  durationMinutes: whole(
-    5,
-    1440,
-    "An appointment lasts between 5 and 1,440 minutes.",
-  ).default(60),
-  bufferBeforeMinutes: whole(0, 480, EXTRA_TIME).default(0),
-  bufferAfterMinutes: whole(0, 480, EXTRA_TIME).default(0),
-  requiredResources: z.array(shortText).max(20).default([]),
+  durationMinutes: whole(5, 1440, "An appointment lasts between 5 and 1,440 minutes."),
+  bufferBeforeMinutes: whole(0, 480, EXTRA_TIME),
+  bufferAfterMinutes: whole(0, 480, EXTRA_TIME),
+  requiredResources: z.array(shortText).max(20),
 });
 
-export const serviceSchema = serviceDraftSchema.extend({ id: z.string().uuid() });
+export const serviceSchema = serviceDraftSchema.extend({ id: z.uuid() });
 
 /** The buffers widen the calendar block, not the appointment the caller hears. */
 export type Service = z.infer<typeof serviceSchema>;
@@ -82,7 +75,7 @@ const dayIntervalsSchema = z
     for (let i = 1; i < sorted.length; i++) {
       if (toMinutes(sorted[i]!.start) < toMinutes(sorted[i - 1]!.end)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: "Opening periods on the same day can't overlap.",
         });
         return;
@@ -100,13 +93,8 @@ export const hoursExceptionSchema = z.object({
 export type HoursException = z.infer<typeof hoursExceptionSchema>;
 
 export const businessHoursSchema = z.object({
-  weekly: z.object(
-    Object.fromEntries(WEEKDAYS.map((d) => [d, dayIntervalsSchema])) as Record<
-      Weekday,
-      typeof dayIntervalsSchema
-    >,
-  ),
-  exceptions: z.array(hoursExceptionSchema).max(400).default([]),
+  weekly: z.record(z.enum(WEEKDAYS), dayIntervalsSchema),
+  exceptions: z.array(hoursExceptionSchema).max(400),
 });
 
 /** Several intervals per day, because a lunch closure is two and not one. */
@@ -114,19 +102,17 @@ export type BusinessHours = z.infer<typeof businessHoursSchema>;
 
 export const bookingPolicySchema = z.object({
   // 0 is legitimate — a barbershop happily takes someone walking in now.
-  minNoticeMinutes: whole(0, 60 * 24 * 7, "Notice can be up to 10,080 minutes.").default(
-    30,
-  ),
-  maxAdvanceDays: whole(1, 365, "Callers can book between 1 and 365 days ahead.").default(
-    60,
-  ),
+  minNoticeMinutes: whole(0, 60 * 24 * 7, "Notice can be up to 10,080 minutes."),
+  maxAdvanceDays: whole(1, 365, "Callers can book between 1 and 365 days ahead."),
 });
 
 /** `minNoticeMinutes` covers the person, not the calendar; padding covers the calendar. */
 export type BookingPolicy = z.infer<typeof bookingPolicySchema>;
 
-/** The schema's own defaults, so the two cannot disagree. */
-export const DEFAULT_BOOKING_POLICY: BookingPolicy = bookingPolicySchema.parse({});
+export const DEFAULT_BOOKING_POLICY: BookingPolicy = {
+  minNoticeMinutes: 30,
+  maxAdvanceDays: 60,
+};
 
 /** Mon–Fri, 9 to 5. A starting point every business will edit. */
 export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
@@ -153,15 +139,13 @@ export const agentProfileSchema = z.object({
 export type AgentProfile = z.infer<typeof agentProfileSchema>;
 
 export const agentSetupSchema = z.object({
-  checklistDismissed: z.boolean().default(false),
-  hoursSeen: z.boolean().default(false),
+  checklistDismissed: z.boolean(),
+  hoursSeen: z.boolean(),
 });
 
 /** Only what cannot be derived: hours are valid from creation, so nothing else says
  *  whether they have been looked at. */
 export type AgentSetup = z.infer<typeof agentSetupSchema>;
-
-export const DEFAULT_AGENT_SETUP: AgentSetup = agentSetupSchema.parse({});
 
 export const availableNumberSchema = z.object({
   id: z.string(),

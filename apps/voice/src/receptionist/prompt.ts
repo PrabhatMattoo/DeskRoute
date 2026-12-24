@@ -4,7 +4,7 @@ import {
   type TimeInterval,
   type Weekday,
 } from "@receptionist/shared";
-import type { AgentDeps } from "./deps.js";
+import type { AgentDeps } from "./deps.ts";
 
 /** A question/answer pair from the agent's knowledge base. */
 export type KnowledgeEntry = { question: string; answer: string };

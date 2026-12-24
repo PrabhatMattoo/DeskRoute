@@ -19,7 +19,7 @@ const coreEnvSchema = z
     /** Signs sessions and encrypts Google's tokens, so the API and the worker share one. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** The address the dashboard opens at. Google sends the owner back to it. */
-    BETTER_AUTH_URL: z.string().url(),
+    BETTER_AUTH_URL: z.url(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     R2_ACCOUNT_ID: z.string().min(1).optional(),
@@ -34,7 +34,7 @@ const coreEnvSchema = z
       if (missing.length === group.length) continue;
       for (const key of missing) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [key],
           message: `Set all of ${group.join(", ")}, or none of them`,
         });
@@ -44,7 +44,7 @@ const coreEnvSchema = z
 
 /** Blank counts as unset, so `FOO=` falls through to `.optional()`. Throws
  *  rather than exiting, so importing this never kills the test runner. */
-export function parseEnv<T extends z.ZodTypeAny>(schema: T, source: unknown): z.infer<T> {
+export function parseEnv<T extends z.ZodType>(schema: T, source: unknown): z.infer<T> {
   const present = Object.fromEntries(
     Object.entries(source as Record<string, unknown>).filter(([, v]) => v !== ""),
   );

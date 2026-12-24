@@ -6,7 +6,7 @@ import {
   DISCLOSURE_VERSION_NOT_RECORDED,
   buildGreeting,
   disclosureFor,
-} from "./greeting.js";
+} from "./greeting.ts";
 
 /** Recording is the only negotiable half of the sentence; the AI half never is. */
 describe("buildGreeting", () => {

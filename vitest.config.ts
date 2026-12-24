@@ -1,10 +1,9 @@
 import { defineConfig } from "vitest/config";
-import { testDatabaseUrl } from "./scripts/test-db-url.mjs";
 
-/** `*.int.test.ts` needs the Docker Postgres, and `*.live.test.ts` real credentials. */
-const testEnv = {
+/** Made up, so no unit or integration test can reach a real account. */
+const env = {
   PORT: "8080",
-  DATABASE_URL: testDatabaseUrl(),
+  DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none",
   LIVEKIT_URL: "wss://test.livekit.cloud",
   LIVEKIT_API_KEY: "test-key",
   LIVEKIT_API_SECRET: "test-secret",
@@ -16,55 +15,40 @@ const testEnv = {
   OPENROUTER_API_KEY: "test-key",
   OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
   SUMMARY_LLM_MODEL: "openai/gpt-4o-mini",
-  R2_ACCOUNT_ID: "test-account",
-  R2_ACCESS_KEY_ID: "test-access-key",
-  R2_SECRET_ACCESS_KEY: "test-secret-key",
-  R2_BUCKET_NAME: "test-bucket",
 };
 
-const base = { globals: true, environment: "node" as const, env: testEnv };
-const roots = ["apps/api", "apps/voice", "packages/core", "packages/shared"];
+const INTEGRATION = "**/*.int.test.ts";
+const LIVE = "**/*.live.test.ts";
 
 export default defineConfig({
   test: {
     projects: [
       {
         test: {
-          ...base,
           name: "unit",
-          include: roots.flatMap((r) => [
-            `${r}/src/**/*.test.ts`,
-            `${r}/tests/**/*.test.ts`,
-          ]),
-          exclude: roots.flatMap((r) => [
-            `${r}/**/*.int.test.ts`,
-            `${r}/**/*.live.test.ts`,
-          ]),
+          env,
+          include: ["{apps/api,apps/voice,packages/core}/**/*.test.ts"],
+          exclude: ["**/node_modules/**", INTEGRATION, LIVE],
           setupFiles: ["tests/setup.unit.ts"],
         },
       },
       {
         test: {
-          ...base,
           name: "int",
-          include: roots.flatMap((r) => [`${r}/**/*.int.test.ts`]),
+          env,
+          include: [`{apps,packages}/${INTEGRATION}`],
+          globalSetup: ["tests/database.ts"],
           setupFiles: ["tests/setup.int.ts"],
-          // One shared database, so a parallel file's truncate wipes another's fixtures.
-          fileParallelism: false,
         },
       },
       {
         test: {
-          // Not `base`, whose dummy values would hide the real ones `pnpm test:live` loads.
-          globals: true,
-          environment: "node" as const,
           name: "live",
-          include: roots.flatMap((r) => [`${r}/**/*.live.test.ts`]),
-          setupFiles: ["tests/setup.live.ts"],
+          include: [`{apps,packages}/${LIVE}`],
           testTimeout: 60_000,
-          fileParallelism: false,
         },
       },
+      "apps/web",
     ],
   },
 });

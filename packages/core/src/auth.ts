@@ -1,11 +1,11 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { isAPIError } from "better-auth/api";
-import { ApiError } from "./api-error.js";
-import { account, session, user, verification } from "./db/auth-schema.js";
-import { db } from "./db/client.js";
-import { env } from "./env.js";
-import { getOwner } from "./repositories/owner.js";
+import { ApiError } from "./api-error.ts";
+import { account, session, user, verification } from "./db/auth-schema.ts";
+import { db } from "./db/client.ts";
+import { env } from "./env.ts";
+import { getOwner } from "./repositories/owner.ts";
 
 const google =
   env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET

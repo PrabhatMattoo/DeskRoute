@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.js";
-import { updateAgent, listPhoneNumbers } from "@receptionist/core/repositories/agents.js";
-import { listServices } from "@receptionist/core/repositories/services.js";
-import { storageConfigured } from "@receptionist/core/providers/storage.js";
-import { updateSettingsSchema } from "../../schemas.js";
-import { body } from "../../validate.js";
+import type { AppEnv } from "../../types.ts";
+import { updateAgent, listPhoneNumbers } from "@receptionist/core/repositories/agents.ts";
+import { listServices } from "@receptionist/core/repositories/services.ts";
+import { storageConfigured } from "@receptionist/core/providers/storage.ts";
+import { updateSettingsSchema } from "../../schemas.ts";
+import { body } from "../../validate.ts";
 
 export const settings = new Hono<AppEnv>()
   .get("/", async (c) => {

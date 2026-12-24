@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { symmetricEncrypt } from "better-auth/crypto";
 import { CALENDAR_SCOPES, type AgentProfile, type Service } from "@receptionist/shared";
-import { account, user } from "../src/db/auth-schema.js";
-import { db } from "../src/db/client.js";
+import { account, user } from "../src/db/auth-schema.ts";
+import { db } from "../src/db/client.ts";
 import {
   agents,
   callers,
@@ -11,8 +11,8 @@ import {
   appointments,
   services,
   phoneNumbers,
-} from "../src/db/schema.js";
-import { env } from "../src/env.js";
+} from "../src/db/schema.ts";
+import { env } from "../src/env.ts";
 
 /** Every business belongs to a user, so emptying that table empties all the others. */
 export async function emptyDatabase(): Promise<void> {

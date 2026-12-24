@@ -1,16 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { db } from "../src/db/client.js";
-import { knowledgeItems } from "../src/db/schema.js";
+import { db } from "../src/db/client.ts";
+import { knowledgeItems } from "../src/db/schema.ts";
 import { eq } from "drizzle-orm";
-import { makeAgent, makeEscalation } from "./factories.js";
+import { makeAgent, makeEscalation } from "./factories.ts";
 
 import {
   createKnowledgeFromEscalation,
   deleteKnowledge,
   listKnowledgeForPrompt,
   resolveEscalationWithKnowledge,
-} from "../src/repositories/knowledge.js";
-import { getEscalationById } from "../src/repositories/escalations.js";
+} from "../src/repositories/knowledge.ts";
+import { getEscalationById } from "../src/repositories/escalations.ts";
 
 describe("deleteKnowledge", () => {
   /** An escalation left resolved makes its question permanently unanswerable:

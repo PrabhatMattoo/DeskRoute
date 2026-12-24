@@ -1,20 +1,20 @@
 import { Hono } from "hono";
-import { auth } from "@receptionist/core/auth.js";
-import type { AppEnv, UserEnv } from "./types.js";
-import { requireAgent, requireUser } from "./middleware/access.js";
-import { health } from "./modules/health/route.js";
-import { signIn } from "./modules/sign-in/route.js";
-import { onboarding } from "./modules/onboarding/route.js";
-import { metrics } from "./modules/metrics/route.js";
-import { calls } from "./modules/calls/route.js";
-import { escalations } from "./modules/escalations/route.js";
-import { knowledge } from "./modules/knowledge/route.js";
-import { appointments } from "./modules/appointments/route.js";
-import { services } from "./modules/services/route.js";
-import { settings } from "./modules/settings/route.js";
-import { calendar } from "./modules/calendar/route.js";
-import { telephony } from "./modules/telephony/route.js";
-import { agent } from "./modules/agent/route.js";
+import { auth } from "@receptionist/core/auth.ts";
+import type { AppEnv, UserEnv } from "./types.ts";
+import { requireAgent, requireUser } from "./middleware/access.ts";
+import { health } from "./modules/health/route.ts";
+import { signIn } from "./modules/sign-in/route.ts";
+import { onboarding } from "./modules/onboarding/route.ts";
+import { metrics } from "./modules/metrics/route.ts";
+import { calls } from "./modules/calls/route.ts";
+import { escalations } from "./modules/escalations/route.ts";
+import { knowledge } from "./modules/knowledge/route.ts";
+import { appointments } from "./modules/appointments/route.ts";
+import { services } from "./modules/services/route.ts";
+import { settings } from "./modules/settings/route.ts";
+import { calendar } from "./modules/calendar/route.ts";
+import { telephony } from "./modules/telephony/route.ts";
+import { agent } from "./modules/agent/route.ts";
 
 const publicRoutes = new Hono()
   .route("/health", health)

@@ -1,7 +1,7 @@
 import { AccessToken } from "livekit-server-sdk";
 import type { AvailableNumber } from "@receptionist/shared";
-import { ApiError } from "../api-error.js";
-import { env } from "../env.js";
+import { ApiError } from "../api-error.ts";
+import { env } from "../env.ts";
 
 const LIVEKIT_HTTP = env.LIVEKIT_URL.replace("wss://", "https://").replace(
   "ws://",
@@ -62,6 +62,7 @@ export async function purchasePhoneNumber(
   const purchased = (
     data.phone_numbers as Array<{ e164_format: string; status: string }>
   )[0];
+  if (!purchased) throw new Error(`LiveKit sold no number for ${phoneNumber}`);
   return purchased;
 }
 

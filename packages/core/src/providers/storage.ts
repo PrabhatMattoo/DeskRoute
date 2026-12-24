@@ -6,7 +6,7 @@ import {
   EncodedFileType,
   S3Upload,
 } from "livekit-server-sdk";
-import { env } from "../env.js";
+import { env } from "../env.ts";
 
 const R2_KEYS = [
   "R2_ACCOUNT_ID",

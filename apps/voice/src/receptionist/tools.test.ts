@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { z } from "zod";
-import { createAgentTools } from "./tools.js";
-import { makeAgentDeps } from "./fixtures.js";
-import { createEscalation } from "@receptionist/core/repositories/escalations.js";
-import { setCallerName } from "@receptionist/core/repositories/callers.js";
+import type { z } from "zod";
+import { createAgentTools } from "./tools.ts";
+import { makeAgentDeps } from "./fixtures.ts";
+import { createEscalation } from "@receptionist/core/repositories/escalations.ts";
+import { setCallerName } from "@receptionist/core/repositories/callers.ts";
 import {
   createAppointment,
   SlotTaken,
-} from "@receptionist/core/repositories/appointments.js";
-import { createCalendarEvent } from "@receptionist/core/providers/calendar.js";
+} from "@receptionist/core/repositories/appointments.ts";
+import { createCalendarEvent } from "@receptionist/core/providers/calendar.ts";
 
 /**
  * Every tool's `execute` must return a value to the model. A tool that resolves
@@ -28,13 +28,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-vi.mock("@receptionist/core/providers/calendar.js", () => ({
+vi.mock("@receptionist/core/providers/calendar.ts", () => ({
   fetchBusyRanges: vi.fn(async () => []),
   createCalendarEvent: vi.fn(async () => "evt-1"),
   deleteCalendarEvent: vi.fn(async () => {}),
 }));
 
-vi.mock("@receptionist/core/repositories/appointments.js", () => ({
+vi.mock("@receptionist/core/repositories/appointments.ts", () => ({
   createAppointment: vi.fn(async () => ({ id: "appt-1" })),
   attachExternalEvent: vi.fn(async () => {}),
   releaseToRequested: vi.fn(async () => {}),
@@ -43,11 +43,11 @@ vi.mock("@receptionist/core/repositories/appointments.js", () => ({
   SlotTaken: class SlotTaken extends Error {},
 }));
 
-vi.mock("@receptionist/core/repositories/escalations.js", () => ({
+vi.mock("@receptionist/core/repositories/escalations.ts", () => ({
   createEscalation: vi.fn(async () => ({ id: "esc-1" })),
 }));
 
-vi.mock("@receptionist/core/repositories/callers.js", () => ({
+vi.mock("@receptionist/core/repositories/callers.ts", () => ({
   setCallerName: vi.fn(async () => null),
 }));
 
@@ -77,9 +77,7 @@ describe("every tool returns a result to the model", () => {
     expect(result).toBeDefined();
     // Either real slots or an explicit note — never undefined, never a closure.
     expect(result).toEqual(
-      expect.objectContaining({
-        ...("slots" in result! ? {} : { note: expect.anything() }),
-      }),
+      expect.objectContaining("slots" in result! ? {} : { note: expect.anything() }),
     );
     expect("slots" in result! || "note" in result! || "error" in result!).toBe(true);
   });
@@ -153,7 +151,7 @@ describe("the services a caller can ask for", () => {
     const tools = bookingTools();
     const shape = (tools.checkAvailability.parameters as z.ZodObject<z.ZodRawShape>)
       .shape;
-    const service = shape.service as z.ZodEnum<[string, ...string[]]>;
+    const service = shape.service as z.ZodEnum<Record<string, string>>;
 
     expect(service.options).toEqual(makeAgentDeps().services.map((s) => s.name));
   });

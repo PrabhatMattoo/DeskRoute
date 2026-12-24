@@ -62,11 +62,11 @@ export default function LiveControl({
       clearTimeout(teardownRef.current)
       teardownRef.current = undefined
     } else {
-      session.start()
+      void session.start()
     }
     return () => {
       teardownRef.current = setTimeout(() => {
-        session.end()
+        void session.end()
         teardownRef.current = undefined
       }, 0)
     }

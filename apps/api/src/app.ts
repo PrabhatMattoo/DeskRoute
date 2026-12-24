@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
-import { ApiError } from "@receptionist/core/api-error.js";
-import { env } from "@receptionist/core/env.js";
-import { dashboard } from "./dashboard.js";
-import { answerError } from "./problem.js";
-import { routes } from "./routes.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import { env } from "@receptionist/core/env.ts";
+import { dashboard } from "./dashboard.ts";
+import { answerError } from "./problem.ts";
+import { routes } from "./routes.ts";
 
 /** Far above what setting up a business sends, and small enough to hold in memory. */
 const MAX_BODY_BYTES = 512 * 1024;

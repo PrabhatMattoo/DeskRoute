@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { resetPassword } from "@receptionist/core/auth.js";
-import { makeGoogleAccount, makeOwner } from "@receptionist/core/tests/factories.js";
-import { OWNER, send, signUpOwner } from "./helpers/signed-in.js";
+import { resetPassword } from "@receptionist/core/auth.ts";
+import { makeGoogleAccount, makeOwner } from "@receptionist/core/tests/factories.ts";
+import { OWNER, send, signUpOwner } from "./helpers/signed-in.ts";
 
 const signIn = async (email: string, password: string) =>
   (await send("POST", "/api/auth/sign-in/email", { email, password })).status;

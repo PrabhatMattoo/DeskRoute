@@ -1,5 +1,5 @@
-import { user } from "../db/auth-schema.js";
-import { db } from "../db/client.js";
+import { user } from "../db/auth-schema.ts";
+import { db } from "../db/client.ts";
 
 /** The person an install belongs to, or null before anyone has signed up. */
 export async function getOwner() {

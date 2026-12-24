@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { routes } from "../routes.js";
-import { app } from "./helpers/signed-in.js";
+import { routes } from "../routes.ts";
+import { app } from "./helpers/signed-in.ts";
 
 const PUBLIC = ["/health", "/sign-in", "/auth/*"];
 

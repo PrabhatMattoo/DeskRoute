@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.js";
-import type { AppEnv } from "../../types.js";
-import { listCalls, getCallById } from "@receptionist/core/repositories/calls.js";
-import { getPresignedRecordingUrl } from "@receptionist/core/providers/storage.js";
-import { callsQuerySchema } from "../../schemas.js";
-import { query } from "../../validate.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import type { AppEnv } from "../../types.ts";
+import { listCalls, getCallById } from "@receptionist/core/repositories/calls.ts";
+import { getPresignedRecordingUrl } from "@receptionist/core/providers/storage.ts";
+import { callsQuerySchema } from "../../schemas.ts";
+import { query } from "../../validate.ts";
 
 const callNotFound = () => new ApiError(404, "That call isn't here any more.");
 

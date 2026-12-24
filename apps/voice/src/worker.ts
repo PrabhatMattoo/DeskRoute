@@ -9,27 +9,27 @@ import {
 import * as silero from "@livekit/agents-plugin-silero";
 import { fileURLToPath } from "node:url";
 import type { CallOutcome, TranscriptEntry } from "@receptionist/shared";
-import { upsertCaller } from "@receptionist/core/repositories/callers.js";
+import { upsertCaller } from "@receptionist/core/repositories/callers.ts";
 import {
   createCall,
   finishCall,
   setCallCaller,
-} from "@receptionist/core/repositories/calls.js";
+} from "@receptionist/core/repositories/calls.ts";
 import {
   recordingEnabled,
   startCallRecording,
   stopCallRecording,
-} from "@receptionist/core/providers/storage.js";
-import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.js";
-import type { AgentDeps, CallState, SlotStore } from "./receptionist/deps.js";
-import { buildSessionConfig, buildKeyterms } from "./session/pipeline.js";
-import { resolveCallerPhone } from "./session/caller.js";
-import { buildGreeting } from "./receptionist/greeting.js";
-import { ReceptionistAgent } from "./receptionist/agent.js";
-import { CallMetrics } from "./session/metrics.js";
-import { extractTranscript } from "./session/transcript.js";
-import { finalizeCall } from "./session/finalize-call.js";
-import { resolveAgent, type ResolvedAgent } from "./session/resolve-agent.js";
+} from "@receptionist/core/providers/storage.ts";
+import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.ts";
+import type { AgentDeps, CallState, SlotStore } from "./receptionist/deps.ts";
+import { buildSessionConfig, buildKeyterms } from "./session/pipeline.ts";
+import { resolveCallerPhone } from "./session/caller.ts";
+import { buildGreeting } from "./receptionist/greeting.ts";
+import { ReceptionistAgent } from "./receptionist/agent.ts";
+import { CallMetrics } from "./session/metrics.ts";
+import { extractTranscript } from "./session/transcript.ts";
+import { finalizeCall } from "./session/finalize-call.ts";
+import { resolveAgent, type ResolvedAgent } from "./session/resolve-agent.ts";
 
 // A failed stopEgress leaves the egress running and billing, so it retries.
 async function stopEgressWithRetry(egressId: string, maxAttempts = 3): Promise<void> {
@@ -70,7 +70,7 @@ export default defineAgent({
     const trunkPhone = rawTrunk && !rawTrunk.startsWith("+") ? `+${rawTrunk}` : rawTrunk;
 
     // Blocks the critical path on a cache miss: the caller hears silence for one
-    // DB round trip. Mitigated by the LRU below, not eliminated.
+    // DB round trip. Nothing is cached, since each call runs in a process of its own.
     let resolved: ResolvedAgent | null = null;
 
     if (isTestSession) {
@@ -193,7 +193,7 @@ export default defineAgent({
       const cause = "error" in err ? err.error : err;
       console.error(
         `[worker] PIPELINE ERROR call=${callId} agent=${agent.id} ` +
-          `type=${err.type} source=${ev.source?.label ?? "unknown"} ` +
+          `type=${err.type} source=${String(ev.source?.label ?? "unknown")} ` +
           `recoverable=${err.recoverable}:`,
         cause instanceof Error ? cause.message : cause,
       );
@@ -205,7 +205,7 @@ export default defineAgent({
     // object nobody uploaded.
     let callRecordingKey: string | null = null;
 
-    session.on(voice.AgentSessionEventTypes.Close, async (ev: voice.CloseEvent) => {
+    const finish = async (ev: voice.CloseEvent): Promise<void> => {
       const egressStopped = egressId ? stopEgressWithRetry(egressId) : Promise.resolve();
       let transcript: TranscriptEntry[] = [];
       try {
@@ -257,7 +257,8 @@ export default defineAgent({
         // The process may exit after this handler, and an egress left running keeps billing.
         await egressStopped;
       }
-    });
+    };
+    session.on(voice.AgentSessionEventTypes.Close, (ev) => void finish(ev));
 
     // The disclosure leads on test sessions too, so the owner hears what callers
     // hear. `recording` is false without storage, so the wording stays true.

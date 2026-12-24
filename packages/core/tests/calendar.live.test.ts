@@ -1,15 +1,15 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { BookingPolicy, BusinessHours } from "@receptionist/shared";
-import { closeDb, db } from "../src/db/client.js";
-import { agents } from "../src/db/schema.js";
-import { getGoogleAccessToken } from "../src/providers/google-access.js";
+import { closeDb, db } from "../src/db/client.ts";
+import { agents } from "../src/db/schema.ts";
+import { getGoogleAccessToken } from "../src/providers/google-access.ts";
 import {
   createCalendarEvent,
   deleteCalendarEvent,
   fetchBusyRanges,
   listOwnedCalendars,
-} from "../src/providers/calendar.js";
+} from "../src/providers/calendar.ts";
 import {
   addDays,
   describeSlot,
@@ -17,7 +17,7 @@ import {
   generateCandidateSlots,
   localDateIso,
   type Slot,
-} from "../src/domain/scheduling.js";
+} from "../src/domain/scheduling.ts";
 
 /** The one property only a real calendar confirms: an event spans the padded
  *  block, so freeBusy does not report the setup and cleanup free. */

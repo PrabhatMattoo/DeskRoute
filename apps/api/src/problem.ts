@@ -2,7 +2,7 @@ import { STATUS_CODES } from "node:http";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { ApiError, type FieldError } from "@receptionist/core/api-error.js";
+import { ApiError, type FieldError } from "@receptionist/core/api-error.ts";
 
 /** Problem Details, RFC 9457. */
 function problem(

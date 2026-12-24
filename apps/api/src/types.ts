@@ -1,4 +1,4 @@
-import type { AgentConfig } from "@receptionist/core/repositories/agents.js";
+import type { AgentConfig } from "@receptionist/core/repositories/agents.ts";
 
 /** What `requireUser` leaves behind. */
 export type UserEnv = { Variables: { userId: string } };

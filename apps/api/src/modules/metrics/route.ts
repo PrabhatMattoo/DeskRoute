@@ -1,15 +1,15 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.js";
-import { periodStart } from "@receptionist/core/domain/business-hours.js";
+import type { AppEnv } from "../../types.ts";
+import { periodStart } from "@receptionist/core/domain/business-hours.ts";
 import {
   countAfterHoursCalls,
   countCalls,
   countAbandonedCalls,
   countConfirmedBookings,
   countPendingEscalations,
-} from "@receptionist/core/repositories/metrics.js";
-import { metricsQuerySchema } from "../../schemas.js";
-import { query } from "../../validate.js";
+} from "@receptionist/core/repositories/metrics.ts";
+import { metricsQuerySchema } from "../../schemas.ts";
+import { query } from "../../validate.ts";
 
 export const metrics = new Hono<AppEnv>().get(
   "/",

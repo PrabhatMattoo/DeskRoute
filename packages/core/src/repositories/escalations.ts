@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { callers, escalations } from "../db/schema.js";
+import { db } from "../db/client.ts";
+import { callers, escalations } from "../db/schema.ts";
 
 export type EscalationRow = typeof escalations.$inferSelect;
 

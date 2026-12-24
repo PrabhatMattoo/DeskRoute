@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { agents, phoneNumbers } from "../db/schema.js";
+import type { BusinessHours } from "@receptionist/shared";
+import { db } from "../db/client.ts";
+import { agents, phoneNumbers } from "../db/schema.ts";
 
 export type AgentRow = typeof agents.$inferSelect;
 
@@ -92,7 +93,7 @@ export async function createAgent(input: {
   greeting?: string;
   farewell?: string;
   fallback?: string;
-  businessHours?: import("@receptionist/shared").BusinessHours;
+  businessHours?: BusinessHours;
   minNoticeMinutes?: number;
   maxAdvanceDays?: number;
 }): Promise<AgentConfig> {

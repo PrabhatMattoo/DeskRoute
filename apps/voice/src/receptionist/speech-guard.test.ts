@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { llm } from "@livekit/agents";
-import { suppressSpeechOnToolTurns } from "./speech-guard.js";
+import { suppressSpeechOnToolTurns } from "./speech-guard.ts";
 
 /** Cheap tests over an expensive failure: a caller hearing the agent read its
  *  own tool-call JSON and deliberation aloud. */

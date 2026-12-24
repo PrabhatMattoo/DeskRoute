@@ -1,15 +1,15 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.js";
-import type { AppEnv } from "../../types.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import type { AppEnv } from "../../types.ts";
 import {
   listServices,
   createService,
   updateService,
   deleteService,
-} from "@receptionist/core/repositories/services.js";
+} from "@receptionist/core/repositories/services.ts";
 import { serviceDraftSchema } from "@receptionist/shared";
-import { serviceUpdateSchema } from "../../schemas.js";
-import { body } from "../../validate.js";
+import { serviceUpdateSchema } from "../../schemas.ts";
+import { body } from "../../validate.ts";
 
 const serviceNotFound = () => new ApiError(404, "That service isn't here any more.");
 

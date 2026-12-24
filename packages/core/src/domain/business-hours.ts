@@ -1,5 +1,5 @@
 import type { BusinessHours } from "@receptionist/shared";
-import { intervalsForDate, localDateIso, zonedWallClockToUtc } from "./scheduling.js";
+import { intervalsForDate, localDateIso, zonedWallClockToUtc } from "./scheduling.ts";
 
 export function periodStart(period: string, timeZone: string, now = new Date()): Date {
   switch (period) {

@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { getUpcomingByPhone } from "../src/repositories/appointments.js";
-import { upsertCaller, setCallerName } from "../src/repositories/callers.js";
-import { db } from "../src/db/client.js";
-import { callers } from "../src/db/schema.js";
+import { getUpcomingByPhone } from "../src/repositories/appointments.ts";
+import { upsertCaller, setCallerName } from "../src/repositories/callers.ts";
+import { db } from "../src/db/client.ts";
+import { callers } from "../src/db/schema.ts";
 import { eq } from "drizzle-orm";
-import { makeAgent, makeAppointment } from "./factories.js";
+import { makeAgent, makeAppointment } from "./factories.ts";
 
 /** The contracts that have to hold once a caller's identity can be null. */
 describe("getUpcomingByPhone", () => {

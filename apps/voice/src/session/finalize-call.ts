@@ -2,8 +2,8 @@ import {
   finishCall,
   saveCallSummary,
   type FinishCallData,
-} from "@receptionist/core/repositories/calls.js";
-import { generateCallSummary } from "./summary.js";
+} from "@receptionist/core/repositories/calls.ts";
+import { generateCallSummary } from "./summary.ts";
 
 /** The transcript is saved first, so a summary that hangs or fails costs only the summary. */
 export async function finalizeCall(

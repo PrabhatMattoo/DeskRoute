@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from "vitest";
  * An agent with recordCalls true and no storage must still be told the truth:
  * the disclosure and the egress guard both read recordingEnabled, never the flag.
  */
-vi.mock("../env.js", () => ({
+vi.mock("../env.ts", () => ({
   env: {
     LIVEKIT_URL: "wss://test.livekit.cloud",
     LIVEKIT_API_KEY: "test-key",
@@ -17,7 +17,7 @@ vi.mock("../env.js", () => ({
 }));
 
 const { storageConfigured, recordingEnabled, startCallRecording } =
-  await import("./storage.js");
+  await import("./storage.ts");
 
 describe("recordingEnabled", () => {
   it("is false with no storage, whatever the agent asked for", () => {

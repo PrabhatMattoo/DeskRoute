@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { metrics as agentMetrics } from "@livekit/agents";
-import { CallMetrics } from "./metrics.js";
+import { CallMetrics } from "./metrics.ts";
 
 const eou = (delay: number, transcription = 10) =>
   ({

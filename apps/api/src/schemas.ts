@@ -61,7 +61,7 @@ export const phoneProvisionSchema = z.object({
 });
 
 export const calendarSelectSchema = z.object({
-  accountId: z.string().uuid(),
+  accountId: z.uuid(),
   calendarId: shortText.min(1),
 });
 

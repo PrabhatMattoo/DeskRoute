@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import { Hono } from "hono";
 import { longText } from "@receptionist/shared";
 import { z } from "zod";
-import { answerError } from "../problem.js";
-import { body } from "../validate.js";
-import { app } from "./helpers/signed-in.js";
+import { answerError } from "../problem.ts";
+import { body } from "../validate.ts";
+import { app } from "./helpers/signed-in.ts";
 
 const saving = new Hono()
   .post("/notes", body(z.object({ note: z.object({ text: longText }) })), (c) =>

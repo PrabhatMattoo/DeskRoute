@@ -1,8 +1,8 @@
 import type { Service } from "@receptionist/shared";
-import type { Slot } from "@receptionist/core/domain/scheduling.js";
-import type { AgentConfig } from "@receptionist/core/repositories/agents.js";
-import type { CallerRow } from "@receptionist/core/repositories/callers.js";
-import type { KnowledgeEntry } from "./prompt.js";
+import type { Slot } from "@receptionist/core/domain/scheduling.ts";
+import type { AgentConfig } from "@receptionist/core/repositories/agents.ts";
+import type { CallerRow } from "@receptionist/core/repositories/callers.ts";
+import type { KnowledgeEntry } from "./prompt.ts";
 
 export type CallState = {
   wasBooked: boolean;

@@ -1,6 +1,6 @@
-import { db } from "../db/client.js";
+import { db } from "../db/client.ts";
 import { and, eq } from "drizzle-orm";
-import { callers } from "../db/schema.js";
+import { callers } from "../db/schema.ts";
 
 export type CallerRow = typeof callers.$inferSelect;
 

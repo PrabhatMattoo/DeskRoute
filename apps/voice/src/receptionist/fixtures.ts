@@ -1,11 +1,7 @@
-import type { AgentDeps } from "./deps.js";
-import type { AgentConfig } from "@receptionist/core/repositories/agents.js";
-import { AGENT_PROFILE, SERVICES } from "@receptionist/core/tests/factories.js";
-import {
-  DEFAULT_BUSINESS_HOURS,
-  DEFAULT_BOOKING_POLICY,
-  DEFAULT_AGENT_SETUP,
-} from "@receptionist/shared";
+import type { AgentDeps } from "./deps.ts";
+import type { AgentConfig } from "@receptionist/core/repositories/agents.ts";
+import { AGENT_PROFILE, SERVICES } from "@receptionist/core/tests/factories.ts";
+import { DEFAULT_BUSINESS_HOURS, DEFAULT_BOOKING_POLICY } from "@receptionist/shared";
 
 /** Pure fixtures, no database. `factories.ts` is the integration equivalent. */
 
@@ -25,8 +21,8 @@ export function makeAgentConfig(overrides: Partial<AgentConfig> = {}): AgentConf
     maxAdvanceDays: DEFAULT_BOOKING_POLICY.maxAdvanceDays,
     // Matches the column default: recording on unless an agent turns it off.
     recordCalls: true,
-    checklistDismissed: DEFAULT_AGENT_SETUP.checklistDismissed,
-    hoursSeen: DEFAULT_AGENT_SETUP.hoursSeen,
+    checklistDismissed: false,
+    hoursSeen: false,
     ownerId: "44444444-4444-4444-4444-444444444444",
     calendarAccountId: null,
     calendarExternalId: null,

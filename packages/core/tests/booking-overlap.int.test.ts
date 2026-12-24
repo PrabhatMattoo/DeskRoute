@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { createAppointment, SlotTaken } from "../src/repositories/appointments.js";
-import { makeAgent } from "./factories.js";
+import { createAppointment, SlotTaken } from "../src/repositories/appointments.ts";
+import { makeAgent } from "./factories.ts";
 
 /**
  * Google reports the first write only after it propagates, so

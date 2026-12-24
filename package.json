@@ -4,33 +4,37 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.22"
+    "node": ">=24"
   },
   "scripts": {
-    "dev": "concurrently --names \"api,voice,web\" --prefix-colors \"cyan,yellow,magenta\" --kill-others \"pnpm -F api dev\" \"pnpm -F voice dev\" \"pnpm -F web dev\"",
+    "dev": "concurrently --names api,voice,web --prefix-colors cyan,yellow,magenta --kill-others \"pnpm dev:api\" \"pnpm dev:voice\" \"pnpm dev:web\"",
+    "predev": "pnpm db:up && pnpm db:migrate",
     "dev:api": "pnpm -F api dev",
     "dev:voice": "pnpm -F voice dev",
     "dev:web": "pnpm -F web dev",
     "build": "pnpm -F web build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -F web lint",
+    "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --project unit",
-    "test:int": "DATABASE_URL=$(node scripts/test-db-url.mjs) pnpm -F @receptionist/core exec drizzle-kit migrate && vitest run --project int",
-    "test:live": "dotenv -e apps/voice/.env -- vitest run --project live",
-    "test:web": "pnpm -F web test",
-    "db:generate": "pnpm -F @receptionist/core exec dotenv -e .env -- drizzle-kit generate",
-    "reset-password": "pnpm -F api reset-password",
-    "db:migrate": "pnpm -F @receptionist/core exec dotenv -e .env -- drizzle-kit migrate"
+    "test": "vitest run --project=!live",
+    "test:live": "node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run --project=live",
+    "db:up": "docker compose up -d --wait",
+    "db:generate": "pnpm -F @receptionist/core exec drizzle-kit generate",
+    "db:migrate": "node --env-file=apps/api/.env packages/core/src/db/migrate.ts",
+    "reset-password": "pnpm -F api reset-password"
   },
   "devDependencies": {
-    "@livekit/agents": "1.6.4",
+    "@livekit/agents": "1.12.1",
     "@receptionist/core": "workspace:*",
-    "concurrently": "9.2.1",
-    "dotenv-cli": "10.0.0",
-    "prettier": "3.9.6",
-    "typescript": "5.9.3",
-    "vitest": "4.1.10"
-  }
+    "@types/pg": "8.23.1",
+    "concurrently": "10.1.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "pg": "8.23.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "pnpm@12.30.1"
 }

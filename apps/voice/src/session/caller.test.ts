@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveCallerPhone } from "./caller.js";
+import { resolveCallerPhone } from "./caller.ts";
 
 /**
  * A placeholder identity becomes the upsert key for `callers` and the lookup key

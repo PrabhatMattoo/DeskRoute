@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { searchPhoneNumbers } from "./telephony.js";
+import { searchPhoneNumbers } from "./telephony.ts";
 
 /** A partial area code is a caller mistake LiveKit reports as an opaque carrier
  *  failure, so the length is checked before the request. */

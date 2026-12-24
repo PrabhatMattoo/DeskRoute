@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { countAfterHoursCalls } from "@receptionist/core/repositories/metrics.js";
-import { makeAgent, makeCall } from "@receptionist/core/tests/factories.js";
+import { countAfterHoursCalls } from "@receptionist/core/repositories/metrics.ts";
+import { makeAgent, makeCall } from "@receptionist/core/tests/factories.ts";
 
 const NY = "America/New_York";
 

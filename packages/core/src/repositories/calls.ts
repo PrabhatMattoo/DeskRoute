@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { calls, callers } from "../db/schema.js";
-import type { TranscriptEntry, CallOutcome } from "../db/schema.js";
+import { db } from "../db/client.ts";
+import { calls, callers } from "../db/schema.ts";
+import type { TranscriptEntry, CallOutcome } from "../db/schema.ts";
 
 export type CallRow = typeof calls.$inferSelect;
 
@@ -28,7 +28,7 @@ export async function createCall(input: CreateCallInput): Promise<CallRow> {
     })
     .returning();
 
-  return rows[0];
+  return rows[0]!;
 }
 
 /** Set once the caller is looked up, so the call row never waits for it. */

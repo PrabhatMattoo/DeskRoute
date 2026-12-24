@@ -1,9 +1,9 @@
 /** `pnpm reset-password`, run on the server by an owner who can no longer sign in. */
 import { createInterface } from "node:readline/promises";
-import { ApiError } from "@receptionist/core/api-error.js";
-import { resetPassword } from "@receptionist/core/auth.js";
-import { closeDb } from "@receptionist/core/db/client.js";
-import { getOwner } from "@receptionist/core/repositories/owner.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import { resetPassword } from "@receptionist/core/auth.ts";
+import { closeDb } from "@receptionist/core/db/client.ts";
+import { getOwner } from "@receptionist/core/repositories/owner.ts";
 
 async function askForNewPassword(): Promise<string> {
   const owner = await getOwner();

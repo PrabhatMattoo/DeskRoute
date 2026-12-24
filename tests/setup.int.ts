@@ -1,17 +1,9 @@
-/** Migrations run in the `test:int` script, since `migrations.int.test.ts` needs an empty database. */
-import { beforeAll, beforeEach } from "vitest";
-import { pingDatabase } from "@receptionist/core/db/client.js";
-import { emptyDatabase } from "@receptionist/core/tests/factories.js";
+import { beforeEach } from "vitest";
+import { copyForThisWorker } from "./database.ts";
 
-beforeAll(async () => {
-  try {
-    await pingDatabase();
-  } catch (cause) {
-    throw new Error(
-      "cannot reach the test database, start it with `docker compose up -d`",
-      { cause },
-    );
-  }
-});
+// Set before anything opens the product's own connection, which reads it once.
+process.env.DATABASE_URL = await copyForThisWorker();
+
+const { emptyDatabase } = await import("@receptionist/core/tests/factories.ts");
 
 beforeEach(emptyDatabase);

@@ -1,8 +1,8 @@
 import { createMiddleware } from "hono/factory";
-import { ApiError } from "@receptionist/core/api-error.js";
-import { auth } from "@receptionist/core/auth.js";
-import { getAgentByOwner } from "@receptionist/core/repositories/agents.js";
-import type { AppEnv, UserEnv } from "../types.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import { auth } from "@receptionist/core/auth.ts";
+import { getAgentByOwner } from "@receptionist/core/repositories/agents.ts";
+import type { AppEnv, UserEnv } from "../types.ts";
 
 /** Runs before any validator, so nobody signed out has a body parsed. */
 export const requireUser = createMiddleware<UserEnv>(async (c, next) => {

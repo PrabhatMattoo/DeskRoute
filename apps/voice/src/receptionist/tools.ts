@@ -1,13 +1,13 @@
 import { llm } from "@livekit/agents";
 import { z } from "zod";
-import type { AgentDeps } from "./deps.js";
-import { createEscalation } from "@receptionist/core/repositories/escalations.js";
-import { setCallerName } from "@receptionist/core/repositories/callers.js";
+import type { AgentDeps } from "./deps.ts";
+import { createEscalation } from "@receptionist/core/repositories/escalations.ts";
+import { setCallerName } from "@receptionist/core/repositories/callers.ts";
 import {
   fetchBusyRanges,
   createCalendarEvent,
   deleteCalendarEvent,
-} from "@receptionist/core/providers/calendar.js";
+} from "@receptionist/core/providers/calendar.ts";
 import {
   describeAppointmentWindow,
   describeDate,
@@ -16,7 +16,7 @@ import {
   serviceByName,
   generateCandidateSlots,
   isOpenOn,
-} from "@receptionist/core/domain/scheduling.js";
+} from "@receptionist/core/domain/scheduling.ts";
 import {
   createAppointment,
   attachExternalEvent,
@@ -24,7 +24,7 @@ import {
   getUpcomingByPhone,
   cancelAppointmentById,
   SlotTaken,
-} from "@receptionist/core/repositories/appointments.js";
+} from "@receptionist/core/repositories/appointments.ts";
 
 /** How many times the agent reads out at once. More than three is unfollowable. */
 const MAX_SLOTS_OFFERED = 3;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { getAgentById } from "@receptionist/core/repositories/agents.js";
-import { makeAgent, makeGoogleAccount } from "@receptionist/core/tests/factories.js";
-import { send, signUpOwner } from "./helpers/signed-in.js";
+import { getAgentById } from "@receptionist/core/repositories/agents.ts";
+import { makeAgent, makeGoogleAccount } from "@receptionist/core/tests/factories.ts";
+import { send, signUpOwner } from "./helpers/signed-in.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const BOOKINGS = { id: "bookings@example.com", summary: "Bookings", primary: true };

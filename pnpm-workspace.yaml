@@ -2,8 +2,7 @@ packages:
   - apps/*
   - packages/*
 
-overrides:
-  vite: "npm:rolldown-vite@7.1.14"
+saveExact: true
 
 allowBuilds:
   "@ffmpeg-installer/darwin-arm64": true
@@ -13,3 +12,8 @@ allowBuilds:
   onnxruntime-node: true
   protobufjs: true
   sharp: true
+
+minimumReleaseAgeExclude:
+  - "@aws-sdk/client-s3@3.1197.0"
+  - "@aws-sdk/middleware-sdk-s3@3.972.99"
+  - "@aws-sdk/s3-request-presigner@3.1197.0"

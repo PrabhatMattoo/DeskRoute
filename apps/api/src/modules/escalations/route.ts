@@ -1,13 +1,13 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.js";
-import type { AppEnv } from "../../types.js";
+import { ApiError } from "@receptionist/core/api-error.ts";
+import type { AppEnv } from "../../types.ts";
 import {
   listEscalations,
   getEscalationById,
-} from "@receptionist/core/repositories/escalations.js";
-import { resolveEscalationWithKnowledge } from "@receptionist/core/repositories/knowledge.js";
-import { escalationResolveSchema, escalationsQuerySchema } from "../../schemas.js";
-import { body, query } from "../../validate.js";
+} from "@receptionist/core/repositories/escalations.ts";
+import { resolveEscalationWithKnowledge } from "@receptionist/core/repositories/knowledge.ts";
+import { escalationResolveSchema, escalationsQuerySchema } from "../../schemas.ts";
+import { body, query } from "../../validate.ts";
 
 export const escalations = new Hono<AppEnv>()
   .get("/", query(escalationsQuerySchema), async (c) => {

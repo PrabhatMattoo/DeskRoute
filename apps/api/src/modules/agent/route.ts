@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { AccessToken } from "livekit-server-sdk";
 import { RoomConfiguration, RoomAgentDispatch } from "@livekit/protocol";
-import type { AppEnv } from "../../types.js";
-import { env } from "@receptionist/core/env.js";
+import type { AppEnv } from "../../types.ts";
+import { env } from "@receptionist/core/env.ts";
 
 /**
  * The token carries `agentId` and `testSession`, so the worker resolves the

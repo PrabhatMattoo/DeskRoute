@@ -1,5 +1,5 @@
 import { isAPIError } from "better-auth/api";
-import { auth } from "../auth.js";
+import { auth } from "../auth.ts";
 
 /** Refreshed when it is about to expire. Null once Google no longer honours the link. */
 export async function getGoogleAccessToken(

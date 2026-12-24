@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { makeAgent } from "@receptionist/core/tests/factories.js";
-import { OWNER, send, signUp, signUpOwner } from "./helpers/signed-in.js";
+import { makeAgent } from "@receptionist/core/tests/factories.ts";
+import { OWNER, send, signUp, signUpOwner } from "./helpers/signed-in.ts";
 
 const STRANGER = { ...OWNER, email: "stranger@example.com" };
 

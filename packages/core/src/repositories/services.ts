@@ -1,9 +1,9 @@
 import { and, asc, eq, max } from "drizzle-orm";
 import type { Service, ServiceDraft } from "@receptionist/shared";
-import { ApiError } from "../api-error.js";
-import { db } from "../db/client.js";
-import { services } from "../db/schema.js";
-import { UNIQUE_VIOLATION, violates } from "../db/pg-error.js";
+import { ApiError } from "../api-error.ts";
+import { db } from "../db/client.ts";
+import { services } from "../db/schema.ts";
+import { UNIQUE_VIOLATION, violates } from "../db/pg-error.ts";
 
 export type ServiceRow = typeof services.$inferSelect;
 
@@ -55,7 +55,7 @@ export async function createService(
 ): Promise<Service> {
   // Append rather than insert at zero: a new service showing up at the top of
   // someone's list is a small surprise nobody asked for.
-  const [{ value: highest }] = await db
+  const [last] = await db
     .select({ value: max(services.position) })
     .from(services)
     .where(eq(services.agentId, agentId));
@@ -72,7 +72,7 @@ export async function createService(
         bufferBeforeMinutes: draft.bufferBeforeMinutes,
         bufferAfterMinutes: draft.bufferAfterMinutes,
         requiredResources: draft.requiredResources,
-        position: (highest ?? -1) + 1,
+        position: (last?.value ?? -1) + 1,
       })
       .returning(serviceFields),
   );
