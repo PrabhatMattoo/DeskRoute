@@ -20,7 +20,7 @@ function carriesToolCall(chunk: llm.ChatChunk | string): boolean {
 function withoutSpeech(chunk: llm.ChatChunk): llm.ChatChunk {
   if (!chunk.delta) return chunk;
   const { content: _dropped, ...delta } = chunk.delta;
-  return { ...chunk, delta: { ...delta } as llm.ChoiceDelta };
+  return { ...chunk, delta };
 }
 
 /** The stream stays generic: `ReadableStream` is invariant, so restating the
@@ -34,29 +34,29 @@ export function suppressSpeechOnToolTurns(
   return new ReadableStream<unknown>({
     async start(controller) {
       const reader = source.getReader();
-      const buffered: unknown[] = [];
+      const buffered: Inspectable[] = [];
       let sawToolCall = false;
 
       try {
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
+          // The SDK's signature leaves the type open, and it sends nothing else.
           const chunk = value as Inspectable;
           if (typeof chunk !== "symbol" && carriesToolCall(chunk)) sawToolCall = true;
-          buffered.push(value);
+          buffered.push(chunk);
         }
 
-        for (const value of buffered) {
-          const chunk = value as Inspectable;
+        for (const chunk of buffered) {
           if (!sawToolCall || typeof chunk === "symbol") {
-            controller.enqueue(value);
+            controller.enqueue(chunk);
             continue;
           }
           // A tool turn: drop plain-string speech outright, and strip the text
           // off structured chunks while keeping the tool call they carry.
           if (typeof chunk === "string") continue;
           if (!carriesSpeech(chunk)) {
-            controller.enqueue(value);
+            controller.enqueue(chunk);
             continue;
           }
           const stripped = withoutSpeech(chunk);

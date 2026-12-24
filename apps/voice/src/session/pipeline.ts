@@ -33,7 +33,7 @@ export function buildLLM(model: string): llm.LLM {
       apiKey: env.OPENROUTER_API_KEY,
     });
   }
-  return new inference.LLM({ model: model as inference.LLMModels });
+  return new inference.LLM({ model });
 }
 
 /** Business and service names, de-duplicated, for STT to listen for. */
