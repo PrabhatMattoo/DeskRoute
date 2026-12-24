@@ -2,7 +2,7 @@
 
 DeskRoute is an AI receptionist for appointment-based local businesses. A customer rings a real US phone number, DeskRoute picks up, answers what it can from what you have told it, books appointments straight into Google Calendar, and hands you anything it could not deal with through an admin dashboard.
 
-It is self-hosted and open source. You run it, you own the data, and one deployment can answer for one business or several. A salon with a single line is one agent; a shop running a sales line beside a support line is two. Nothing here assumes a company sits above you.
+It is self-hosted and open source. You run it, you own the data, and one deployment can answer for one business or several. A business has its own hours, services, calendar and answers, and one agent that speaks for it on every number it has.
 
 ## How it works
 
@@ -27,7 +27,7 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 - **Recordings with transcript and summary.** A recorded call keeps its audio alongside the full transcript and an AI-written summary. The transcript and summary are kept whether or not the audio is.
 - **Test your agent from the browser.** Talk to it live from the dashboard with no phone call. Nothing is recorded and no call is logged, but booking is real: a test session writes a genuine appointment and calendar event.
 - **An admin dashboard.** The call log, a queue for answering escalations, a day-by-day view of what is booked, the knowledge base, and settings.
-- **More than one business per install.** Every table carries a business id, so a second business, a second location or a second line is simply another row.
+- **More than one business per install.** Everything about a business carries its id, so one install can hold several. The dashboard shows one of them for now.
 
 ## Screenshots
 
@@ -125,7 +125,7 @@ Open the dashboard and create your account. The first person to sign up owns the
 
 ## Versioning
 
-`major.minor.patch`, tracked in the root `package.json`.
+The version is in the root `package.json`, and it moves once for each stage of work. DeskRoute is still below `1.0.0`, so a new version may change anything.
 
 ## License
 
