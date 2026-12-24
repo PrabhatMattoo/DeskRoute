@@ -6,7 +6,7 @@ import { INDUSTRIES, OTHER, isCustomIndustry } from '@/lib/industries'
 
 /**
  * "Something else" becomes the box in the pill's own slot. What is stored is what
- * was typed: `agents.industry` reaches the system prompt verbatim.
+ * was typed: `businesses.industry` reaches the system prompt verbatim.
  */
 export function IndustryPicker({
   value,

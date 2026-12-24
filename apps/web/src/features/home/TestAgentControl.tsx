@@ -19,7 +19,7 @@ export function TestAgentControl() {
     reset: stop,
     isPending: loading,
   } = useMutation({
-    mutationFn: () => parseResponse(client.admin.agent.test.$post()),
+    mutationFn: () => parseResponse(client.admin['test-session'].$post()),
   })
 
   if (sessionData) {

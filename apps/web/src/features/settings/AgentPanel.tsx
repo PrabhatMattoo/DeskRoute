@@ -2,13 +2,12 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { toast } from 'sonner'
-import { disclosureFor, type AgentProfile } from '@receptionist/shared'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
-import type { AppSettings } from '@/lib/api-types'
+import type { AgentProfile, AppSettings } from '@/lib/api-types'
 import { Section, Row } from './SettingsList'
 import { SaveBar } from './SaveBar'
 import { useServerSeed } from './useServerSeed'
@@ -82,11 +81,6 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
     onError: (_err, next) => setRecordCalls(!next),
   })
 
-  /* The same value the agent derives, so the dashboard cannot preview a wording
-     a caller never hears. */
-  const recording = recordCalls && settings.business.storageConfigured
-  const disclosure = disclosureFor(recording).text
-
   return (
     <div>
       <Section
@@ -94,7 +88,9 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
         lede="Your agent says this first on every call. The wording is fixed."
       >
         <li className="p-4">
-          <p className="leading-relaxed text-foreground">&ldquo;{disclosure}&rdquo;</p>
+          <p className="leading-relaxed text-foreground">
+            &ldquo;{settings.disclosure}&rdquo;
+          </p>
         </li>
       </Section>
 

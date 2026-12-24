@@ -1,81 +1,67 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.ts";
-import { updateAgent, listPhoneNumbers } from "@receptionist/core/repositories/agents.ts";
-import { listServices } from "@receptionist/core/repositories/services.ts";
-import { storageConfigured } from "@receptionist/core/providers/storage.ts";
+import { disclosureFor } from "../../domain/disclosure.ts";
+import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
+import { updateBusiness, listPhoneNumbers } from "../../repositories/businesses.ts";
+import { listServices } from "../../repositories/services.ts";
 import { updateSettingsSchema } from "../../schemas.ts";
+import type { BusinessEnv } from "../../types.ts";
 import { body } from "../../validate.ts";
 
-export const settings = new Hono<AppEnv>()
+export const settings = new Hono<BusinessEnv>()
   .get("/", async (c) => {
-    const agent = c.get("agent");
+    const business = c.get("business");
     const [services, numbers] = await Promise.all([
-      listServices(agent.id),
-      listPhoneNumbers(agent.id),
+      listServices(business.id),
+      listPhoneNumbers(business.id),
     ]);
 
     return c.json({
       business: {
-        name: agent.businessName,
-        industry: agent.industry,
-        timezone: agent.timezone,
-        description: agent.description,
+        name: business.name,
+        industry: business.industry,
+        timezone: business.timezone,
+        description: business.description,
         services,
-        businessHours: agent.businessHours,
+        businessHours: business.businessHours,
         bookingPolicy: {
-          minNoticeMinutes: agent.minNoticeMinutes,
-          maxAdvanceDays: agent.maxAdvanceDays,
+          minNoticeMinutes: business.minNoticeMinutes,
+          maxAdvanceDays: business.maxAdvanceDays,
         },
-        recordCalls: agent.recordCalls,
+        recordCalls: business.recordCalls,
         storageConfigured,
         phoneNumber: numbers[0]?.e164 ?? null,
-        calendarChosen: agent.calendarAccountId !== null,
+        calendarChosen: business.calendarAccountId !== null,
       },
       agent: {
-        name: agent.personaName,
-        greeting: agent.greeting,
-        farewell: agent.farewell,
-        fallback: agent.fallback,
+        name: business.agentName,
+        greeting: business.agentGreeting,
+        farewell: business.agentFarewell,
+        fallback: business.agentFallback,
       },
+      /** What callers hear before the greeting today. */
+      disclosure: disclosureFor(recordingEnabled(business)).text,
       setup: {
-        checklistDismissed: agent.checklistDismissed,
-        hoursSeen: agent.hoursSeen,
+        checklistDismissed: business.checklistDismissed,
+        hoursSeen: business.hoursSeen,
       },
     });
   })
   .patch("/", body(updateSettingsSchema), async (c) => {
-    const input = c.req.valid("json");
-
-    const patch: Parameters<typeof updateAgent>[1] = {};
-
-    if (input.business) {
-      const b = input.business;
-      if (b.name !== undefined) patch.businessName = b.name;
-      if (b.industry !== undefined) patch.industry = b.industry;
-      if (b.timezone !== undefined) patch.timezone = b.timezone;
-      if (b.description !== undefined) patch.description = b.description;
-      if (b.businessHours !== undefined) patch.businessHours = b.businessHours;
-      if (b.bookingPolicy !== undefined) {
-        patch.minNoticeMinutes = b.bookingPolicy.minNoticeMinutes;
-        patch.maxAdvanceDays = b.bookingPolicy.maxAdvanceDays;
-      }
-      if (b.recordCalls !== undefined) patch.recordCalls = b.recordCalls;
-    }
-
-    if (input.agent) {
-      const a = input.agent;
-      if (a.name !== undefined) patch.personaName = a.name;
-      if (a.greeting !== undefined) patch.greeting = a.greeting;
-      if (a.farewell !== undefined) patch.farewell = a.farewell;
-      if (a.fallback !== undefined) patch.fallback = a.fallback;
-    }
-
-    if (input.setup) {
-      const { checklistDismissed, hoursSeen } = input.setup;
-      if (checklistDismissed !== undefined) patch.checklistDismissed = checklistDismissed;
-      if (hoursSeen !== undefined) patch.hoursSeen = hoursSeen;
-    }
-
-    await updateAgent(c.get("agent").id, patch);
+    const { business = {}, agent = {}, setup = {} } = c.req.valid("json");
+    // A field left out stays undefined, which Drizzle leaves alone.
+    await updateBusiness(c.get("business").id, {
+      name: business.name,
+      industry: business.industry,
+      timezone: business.timezone,
+      description: business.description,
+      businessHours: business.businessHours,
+      recordCalls: business.recordCalls,
+      ...business.bookingPolicy,
+      agentName: agent.name,
+      agentGreeting: agent.greeting,
+      agentFarewell: agent.farewell,
+      agentFallback: agent.fallback,
+      ...setup,
+    });
     return c.json({ updated: true });
   });

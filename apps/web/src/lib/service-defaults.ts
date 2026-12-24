@@ -1,4 +1,4 @@
-import type { ServiceDraft } from '@receptionist/shared'
+import type { ServiceDraft } from './api-types'
 
 /** One definition, so onboarding and Settings agree on what a new service is. */
 export const emptyService = (): ServiceDraft => ({

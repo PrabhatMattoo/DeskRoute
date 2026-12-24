@@ -1,325 +1,153 @@
+import { fileURLToPath } from "node:url";
 import {
-  type JobContext,
-  type JobProcess,
   ServerOptions,
   cli,
   defineAgent,
   voice,
+  type JobContext,
+  type VAD,
 } from "@livekit/agents";
 import * as silero from "@livekit/agents-plugin-silero";
-import { fileURLToPath } from "node:url";
-import type { CallOutcome, TranscriptEntry } from "@receptionist/shared";
-import { upsertCaller } from "@receptionist/core/repositories/callers.ts";
-import {
-  createCall,
-  finishCall,
-  setCallCaller,
-} from "@receptionist/core/repositories/calls.ts";
-import {
-  recordingEnabled,
-  startCallRecording,
-  stopCallRecording,
-} from "@receptionist/core/providers/storage.ts";
-import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.ts";
-import type { AgentDeps, CallState, SlotStore } from "./receptionist/deps.ts";
-import { buildSessionConfig, buildKeyterms } from "./session/pipeline.ts";
-import { resolveCallerPhone } from "./session/caller.ts";
-import { buildGreeting } from "./receptionist/greeting.ts";
+import { parseResponse } from "hono/client";
+import { openCall } from "./api.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
+import { startCall, type Call } from "./receptionist/call.ts";
+import { endCall } from "./session/end-call.ts";
 import { CallMetrics } from "./session/metrics.ts";
-import { extractTranscript } from "./session/transcript.ts";
-import { finalizeCall } from "./session/finalize-call.ts";
-import { resolveAgent, type ResolvedAgent } from "./session/resolve-agent.ts";
+import { buildKeyterms, buildSessionConfig } from "./session/pipeline.ts";
+import { whoIsCalling } from "./session/who-is-calling.ts";
 
-// A failed stopEgress leaves the egress running and billing, so it retries.
-async function stopEgressWithRetry(egressId: string, maxAttempts = 3): Promise<void> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      await stopCallRecording(egressId);
-      return;
-    } catch (err) {
-      if (attempt === maxAttempts) {
-        console.error(
-          `[worker] stopEgress failed after ${maxAttempts} attempts — egress ${egressId} may be leaking:`,
-          err,
-        );
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
-    }
-  }
+const CANNOT_ANSWER =
+  "We can't take your call right now. Please call back in a few minutes.";
+
+/** LiveKit gives each call a process of its own, so this holds one call. */
+type ProcessData = {
+  vad: VAD;
+  live?: {
+    call: Call;
+    callId: string;
+    session: voice.AgentSession;
+    closeReason: voice.CloseEvent["reason"] | null;
+    metrics: CallMetrics;
+  };
+};
+
+/** Says one sentence and hangs up, so a caller never hears silence. */
+async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise<void> {
+  const { sessionOptions, inputOptions } = buildSessionConfig({
+    isTest,
+    vad: ctx.proc.userData.vad,
+  });
+  const session = new voice.AgentSession(sessionOptions);
+  await session.start({
+    agent: new voice.Agent({ instructions: "" }),
+    room: ctx.room,
+    inputOptions,
+    record: false,
+  });
+  await session.say(CANNOT_ANSWER, { allowInterruptions: false }).waitForPlayout();
+  ctx.shutdown("the call could not be opened");
 }
 
-export default defineAgent({
-  prewarm: async (proc: JobProcess) => {
+/** A reply is scheduled, allowed and then spoken. Each failure sounds like silence, so these events name it. */
+function logSpeech(session: voice.AgentSession, callId: string): void {
+  session.on(voice.AgentSessionEventTypes.SpeechCreated, ({ source, userInitiated }) => {
+    console.log(`[speech] created call=${callId} source=${source} user=${userInitiated}`);
+  });
+  session.on(voice.AgentSessionEventTypes.AgentFalseInterruption, () => {
+    console.warn(`[speech] cut off by something other than the caller call=${callId}`);
+  });
+  session.on(voice.AgentSessionEventTypes.Error, ({ error, source }) => {
+    const cause = "error" in error ? error.error : error;
+    console.error(
+      `[worker] pipeline error call=${callId} type=${error.type} ` +
+        `source=${String(source?.label ?? "unknown")} recoverable=${error.recoverable}:`,
+      cause,
+    );
+  });
+}
+
+export default defineAgent<ProcessData>({
+  prewarm: async (proc) => {
     proc.userData.vad = await silero.VAD.load();
   },
 
-  entry: async (ctx: JobContext) => {
-    // Connect + wait for participant (SIP caller or browser test session)
+  entry: async (ctx) => {
     await ctx.connect();
-    const roomName = ctx.room.name ?? "";
-    const participant = await ctx.waitForParticipant();
-
-    const isTestSession = participant.attributes["testSession"] === "true";
-
-    const callerPhone = resolveCallerPhone(participant.attributes, isTestSession);
-    const rawTrunk = !isTestSession
-      ? (participant.attributes["sip.trunkPhoneNumber"] ?? "")
-      : "";
-    const trunkPhone = rawTrunk && !rawTrunk.startsWith("+") ? `+${rawTrunk}` : rawTrunk;
-
-    // Blocks the critical path on a cache miss: the caller hears silence for one
-    // DB round trip. Nothing is cached, since each call runs in a process of its own.
-    let resolved: ResolvedAgent | null = null;
-
-    if (isTestSession) {
-      const agentId = participant.attributes["agentId"];
-      if (!agentId) {
-        console.error(
-          "[worker] no agentId in participant attributes for test session — dropping",
-        );
-        return;
-      }
-      resolved = await resolveAgent({ agentId });
-    } else {
-      if (!trunkPhone) {
-        console.error(
-          `[worker] No trunkPhoneNumber found for SIP participant — dropping`,
-        );
-        return;
-      }
-      resolved = await resolveAgent({ phoneNumber: trunkPhone });
-    }
-
-    if (!resolved) {
-      console.error(`[worker] agent not found — dropping`);
+    const { attributes } = await ctx.waitForParticipant();
+    const joined = whoIsCalling(attributes);
+    if (!joined) {
+      console.error("[worker] nobody can be answered, the call names no number");
+      ctx.shutdown("the call names no number");
       return;
     }
-    const { agent, services, knowledge } = resolved;
-    console.log(
-      `[worker] resolved agent: ${agent.id}${isTestSession ? " (test session)" : ""}`,
-    );
 
-    const { calendarAccountId } = agent;
-
-    // Generate callId locally — zero DB roundtrip needed
+    const isTest = "testBusinessId" in joined;
     const callId = crypto.randomUUID();
+    let call: Call;
+    try {
+      const { opened, api } = await openCall(
+        isTest ? joined : { callId, roomName: ctx.room.name ?? "", ...joined },
+      );
+      call = startCall(opened, api);
+    } catch (err) {
+      console.error("[worker] could not open the call:", err);
+      await apologise(ctx, isTest);
+      return;
+    }
 
-    // `caller` starts null. Tools fire only after the caller speaks, by which
-    // time upsertCaller has resolved.
-    const callState: CallState = { wasBooked: false, wasEscalated: false };
-    // Per call and in memory: an offer is only good while the conversation lasts.
-    const slots: SlotStore = { held: new Map(), nextId: 1 };
-
-    // Deferred so the insert stays off the path to first audio, while tools
-    // still have something to await.
-    let markCallRowReady: (created: boolean) => void = () => {};
-    const callRowReady = isTestSession
-      ? Promise.resolve(false)
-      : new Promise<boolean>((resolve) => {
-          markCallRowReady = resolve;
-        });
-
-    const deps: AgentDeps = {
-      agent,
-      services,
-      caller: null,
-      callerPhone,
-      callId,
-      // Asked for at each use, since a token can run out while the caller is still talking.
-      getGoogleToken: async () =>
-        calendarAccountId && getGoogleAccessToken(agent.ownerId, calendarAccountId),
-      calendarExternalId: calendarAccountId && agent.calendarExternalId,
-      knowledge,
-      callRowReady,
-      callState,
-      slots,
-    };
-
-    // Build the pipeline. See session-config.ts for why turnDetection is
-    //    left unset and why noise cancellation is SIP-only.
     const { sessionOptions, inputOptions } = buildSessionConfig({
-      isTestSession,
-      vad: ctx.proc.userData.vad as silero.VAD,
+      isTest,
+      vad: ctx.proc.userData.vad,
       keyterms: buildKeyterms(
-        agent.businessName,
-        services.map((s) => s.name),
+        call.business.name,
+        call.services.map((s) => s.name),
       ),
     });
-
-    // Create and start session
     const session = new voice.AgentSession(sessionOptions);
+    const live = {
+      call,
+      callId,
+      session,
+      closeReason: null as voice.CloseEvent["reason"] | null,
+      metrics: new CallMetrics(),
+    };
+    ctx.proc.userData.live = live;
+
+    session.on(voice.AgentSessionEventTypes.Close, ({ reason }) => {
+      live.closeReason = reason;
+      // Ends the job, and `onSessionEnd` then saves the call.
+      ctx.shutdown(reason);
+    });
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
+      live.metrics.record(metrics);
+    });
+    logSpeech(session, callId);
 
     await session.start({
-      agent: new ReceptionistAgent(deps),
+      agent: new ReceptionistAgent(call),
       room: ctx.room,
       inputOptions,
       // Left out, the LiveKit project's own setting decides, and could upload audio.
       record: false,
     });
+    session.say(call.greeting, { allowInterruptions: false });
 
-    // Registered before the greeting, so the first turn is measured too.
-    const callMetrics = new CallMetrics();
-    session.on(voice.AgentSessionEventTypes.MetricsCollected, (ev) => {
-      callMetrics.record(ev.metrics);
-    });
-
-    // A reply clears three gates before it plays: scheduled, authorised, and
-    // the user silent. Each failure looks like silence, so these events name it.
-    session.on(voice.AgentSessionEventTypes.SpeechCreated, (ev) => {
-      console.log(
-        `[speech] created call=${callId} source=${ev.source ?? "?"} ` +
-          `userInitiated=${ev.userInitiated ?? "?"}`,
-      );
-    });
-
-    session.on(voice.AgentSessionEventTypes.AgentFalseInterruption, () => {
-      console.warn(
-        `[speech] FALSE INTERRUPTION call=${callId} — the agent was cut off by ` +
-          `something that turned out not to be the caller. On a laptop this is ` +
-          `usually the agent's own voice returning through the microphone.`,
-      );
-    });
-
-    session.on(voice.AgentSessionEventTypes.OverlappingSpeech, (ev) => {
-      console.log(`[speech] overlap call=${callId} ${JSON.stringify(ev)}`);
-    });
-
-    session.on(voice.AgentSessionEventTypes.Error, (ev) => {
-      const err = ev.error;
-      // InterruptionDetectionError carries no nested `error`, unlike the
-      // STT/TTS/LLM variants.
-      const cause = "error" in err ? err.error : err;
-      console.error(
-        `[worker] PIPELINE ERROR call=${callId} agent=${agent.id} ` +
-          `type=${err.type} source=${String(ev.source?.label ?? "unknown")} ` +
-          `recoverable=${err.recoverable}:`,
-        cause instanceof Error ? cause.message : cause,
-      );
-    });
-
-    // Register close handler BEFORE any async work — prevents race conditions
-    let egressId: string | null = null;
-    // Set only once egress starts, so the dashboard never presigns a URL for an
-    // object nobody uploaded.
-    let callRecordingKey: string | null = null;
-
-    const finish = async (ev: voice.CloseEvent): Promise<void> => {
-      const egressStopped = egressId ? stopEgressWithRetry(egressId) : Promise.resolve();
-      let transcript: TranscriptEntry[] = [];
-      try {
-        callMetrics.logSummary(callId, agent.id);
-
-        // Test sessions skip DB finalization — no call row was created
-        if (isTestSession) {
-          console.log(`[worker] test session ${callId} ended`);
-          return;
-        }
-
-        transcript = extractTranscript(session.history);
-        const isAbandoned =
-          ev.reason === voice.CloseReason.PARTICIPANT_DISCONNECTED &&
-          transcript.length <= 1;
-
-        let outcome: CallOutcome;
-        if (ev.reason === voice.CloseReason.ERROR) outcome = "error";
-        else if (isAbandoned) outcome = "abandoned";
-        else if (callState.wasBooked) outcome = "booked";
-        else if (callState.wasEscalated) outcome = "escalated";
-        else outcome = "answered";
-
-        await finalizeCall(agent.id, callId, {
-          outcome,
-          transcript,
-          recordingKey: callRecordingKey,
-        });
-
-        console.log(`[worker] call ${callId} finalized: ${outcome}`);
-      } catch (err) {
-        console.error(
-          "[worker] CRITICAL: close handler failed — call not finalized:",
-          callId,
-          err,
-        );
-        // A null outcome and ended_at is indistinguishable from a call still
-        // running, so the row is marked even when finalisation failed.
-        if (!isTestSession) {
-          await finishCall(agent.id, callId, {
-            outcome: "error",
-            transcript,
-            recordingKey: callRecordingKey,
-          }).catch((writeErr: unknown) =>
-            console.error("[worker] could not mark call as errored:", callId, writeErr),
-          );
-        }
-      } finally {
-        // The process may exit after this handler, and an egress left running keeps billing.
-        await egressStopped;
-      }
-    };
-    session.on(voice.AgentSessionEventTypes.Close, (ev) => void finish(ev));
-
-    // The disclosure leads on test sessions too, so the owner hears what callers
-    // hear. `recording` is false without storage, so the wording stays true.
-    const recording = recordingEnabled(agent);
-    const greeting = buildGreeting(agent.greeting, recording);
-    session.say(greeting.text, {
-      allowInterruptions: false,
-    });
-
-    // Recording + DB writes — skipped for test sessions
-    if (!isTestSession) {
-      // With recording off, egressId and callRecordingKey stay null and
-      // finishCall writes no recording_url, which the dashboard reads as no audio.
-      if (recording) {
-        startCallRecording(roomName, callId)
-          .then((result) => {
-            egressId = result.egressId;
-            callRecordingKey = result.recordingKey;
-            console.log(`[worker] egress started: ${egressId}`);
-          })
-          .catch((err: unknown) => {
-            // callRecordingKey stays null, so finishCall writes no recording_url.
-            console.error("[worker] failed to start recording:", err);
-          });
-      } else {
-        console.log(`[worker] recording off for agent ${agent.id}`);
-      }
-
-      // upsertCaller + createCall run concurrently WHILE greeting plays
-      let caller: Awaited<ReturnType<typeof upsertCaller>> = null;
-      try {
-        [caller] = await Promise.all([
-          upsertCaller(agent.id, callerPhone),
-          createCall({
-            id: callId,
-            agentId: agent.id,
-            callerId: null,
-            callerPhone,
-            roomName: roomName,
-            disclosureVersion: greeting.version,
-          }),
-        ]);
-        markCallRowReady(true);
-      } catch (err) {
-        // Unblock anything awaiting the row rather than leaving tools hanging
-        // for the rest of the call. They fall back to an unlinked escalation.
-        markCallRowReady(false);
-        console.error("[worker] call row creation failed:", callId, err);
-        throw err;
-      }
-
-      deps.caller = caller;
-      // No client row for an anonymous caller, so nothing to backfill.
-      if (caller) {
-        setCallCaller(agent.id, callId, caller.id).catch((err: unknown) =>
-          console.error("[worker] callerId backfill failed:", err),
-        );
-      }
+    // After the greeting starts, which is where the caller is told about it.
+    try {
+      await parseResponse(call.api.recording.$post());
+    } catch (err) {
+      console.error("[worker] could not start the recording:", err);
     }
+  },
 
-    // Control returns to LiveKit framework — participant speaks, tools fire
+  onSessionEnd: async (ctx) => {
+    const { live } = ctx.proc.userData;
+    if (!live) return;
+    const { call, callId, session, closeReason, metrics } = live;
+    metrics.logSummary(callId, call.business.id);
+    await endCall(call, session.history, closeReason);
+    console.log(`[worker] finished the call ${callId}`);
   },
 });
 

@@ -1,4 +1,4 @@
-/** In the business's timezone, because the agent quotes callers in `agents.timezone`. */
+/** In the business's timezone, because the agent quotes callers in `businesses.timezone`. */
 
 /** US/CA E.164. Numbers from other regions fall through to their raw string. */
 export function formatPhone(e164: string): string {

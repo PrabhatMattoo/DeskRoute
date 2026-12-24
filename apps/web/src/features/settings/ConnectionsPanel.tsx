@@ -4,7 +4,6 @@ import { parseResponse } from 'hono/client'
 import { Calendar, Phone } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
-import { CALENDAR_SCOPES } from '@receptionist/shared'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -128,7 +127,7 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
     mutationFn: () =>
       authClient.linkSocial({
         provider: 'google',
-        scopes: CALENDAR_SCOPES,
+        scopes: calendar.data?.scopes,
         additionalParams: { access_type: 'offline', prompt: 'select_account consent' },
         callbackURL: CALENDAR_DRAWER,
         errorCallbackURL: CALENDAR_DRAWER,

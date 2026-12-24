@@ -1,5 +1,5 @@
 import { llm } from "@livekit/agents";
-import type { TranscriptEntry } from "@receptionist/shared";
+import type { TranscriptEntry } from "../api.ts";
 
 export function extractTranscript(history: llm.ChatContext): TranscriptEntry[] {
   const entries: TranscriptEntry[] = [];

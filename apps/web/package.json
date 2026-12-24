@@ -12,7 +12,6 @@
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/host-grotesk": "5.3.1",
     "@livekit/components-react": "2.9.26",
-    "@receptionist/shared": "workspace:*",
     "@tanstack/react-query": "5.108.9",
     "better-auth": "1.7.31",
     "class-variance-authority": "0.7.1",
@@ -32,9 +31,8 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "api": "workspace:*",
     "tailwindcss": "4.3.5",
-    "typescript": "7.1.2",
-    "vite": "8.4.5",
-    "vitest": "5.1.2"
+    "vite": "8.4.5"
   }
 }

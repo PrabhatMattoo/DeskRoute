@@ -1,8 +1,4 @@
-import type {
-  CallOutcome,
-  EscalationStatus,
-  AppointmentStatus,
-} from '@receptionist/shared'
+import type { CallOutcome, AppointmentStatus } from './api-types'
 
 /** Four roles, two of them coloured: `waiting` takes the accent and `failed`
  *  takes red, which is used for nothing else. */
@@ -33,9 +29,4 @@ export const appointmentStatusConfig: Record<AppointmentStatus, StatusEntry> = {
   confirmed: { label: 'Confirmed', tone: 'fact' },
   requested: { label: 'Requested', tone: 'waiting' },
   cancelled: { label: 'Cancelled', tone: 'quiet' },
-}
-
-export const escalationStatusConfig: Record<EscalationStatus, StatusEntry> = {
-  pending: { label: 'Pending', tone: 'waiting' },
-  resolved: { label: 'Resolved', tone: 'quiet' },
 }

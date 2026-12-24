@@ -1,18 +1,7 @@
 import type { metrics as agentMetrics } from "@livekit/agents";
 
-/**
- * The three numbers that add up to the pause a caller hears: end of utterance,
- * LLM time to first token, and TTS time to first byte.
- */
-export type TurnLatency = {
-  eouDelayMs?: number;
-  transcriptionDelayMs?: number;
-  llmTtftMs?: number;
-  ttsTtfbMs?: number;
-};
-
 /** A single latency figure, aggregated. */
-export type Percentiles = { count: number; p50: number; p95: number };
+type Percentiles = { count: number; p50: number; p95: number };
 
 export type LatencyReport = {
   eouDelayMs: Percentiles;
@@ -87,11 +76,11 @@ export class CallMetrics {
   }
 
   /** One structured line per call, greppable and cheap to ship to a log sink. */
-  logSummary(callId: string, agentId: string): void {
+  logSummary(callId: string, businessId: string): void {
     if (this.turnCount === 0) return;
     const r = this.report();
     console.log(
-      `[metrics] call=${callId} agent=${agentId} turns=${this.turnCount} ` +
+      `[metrics] call=${callId} business=${businessId} turns=${this.turnCount} ` +
         `eou_p50=${r.eouDelayMs.p50} eou_p95=${r.eouDelayMs.p95} ` +
         `llm_ttft_p50=${r.llmTtftMs.p50} llm_ttft_p95=${r.llmTtftMs.p95} ` +
         `tts_ttfb_p50=${r.ttsTtfbMs.p50} tts_ttfb_p95=${r.ttsTtfbMs.p95} ` +

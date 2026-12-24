@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Service, ServiceDraft } from '@receptionist/shared'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,7 +17,7 @@ import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import { formatMinutes, UNIT } from '@/lib/formatters'
 import { emptyService } from '@/lib/service-defaults'
-import type { AppSettings } from '@/lib/api-types'
+import type { AppSettings, Service, ServiceDraft } from '@/lib/api-types'
 import { Section, Row, SubRow } from './SettingsList'
 import { NumberField } from '@/components/ui/number-field'
 import { ExtraTime } from './ExtraTime'
@@ -112,7 +111,7 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
   const unnamed = rows.some((r) => !r.name.trim())
 
   /* The agent books a service by name, so two rows sharing one leave it unable
-     to tell them apart. `services_agent_name_idx` holds the same line. */
+     to tell them apart. `services_business_name_idx` holds the same line. */
   const named = rows.map((r) => r.name.trim().toLowerCase()).filter(Boolean)
   const duplicated = new Set(named).size < named.length
 

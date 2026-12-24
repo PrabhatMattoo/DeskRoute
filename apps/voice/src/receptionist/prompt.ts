@@ -1,13 +1,8 @@
-import {
-  WEEKDAYS,
-  type BusinessHours,
-  type TimeInterval,
-  type Weekday,
-} from "@receptionist/shared";
-import type { AgentDeps } from "./deps.ts";
+import type { OpenedCall } from "../api.ts";
 
-/** A question/answer pair from the agent's knowledge base. */
-export type KnowledgeEntry = { question: string; answer: string };
+type BusinessHours = OpenedCall["business"]["hours"];
+type Weekday = keyof BusinessHours["weekly"];
+type TimeInterval = BusinessHours["weekly"][Weekday][number];
 
 const DAYS_AHEAD = 7;
 
@@ -49,15 +44,15 @@ function buildDateAnchors(now: Date, timeZone: string): string {
   return lines.join("\n");
 }
 
-const WEEKDAY_LABELS: Record<Weekday, string> = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
-};
+const WEEKDAYS: [Weekday, string][] = [
+  ["mon", "Monday"],
+  ["tue", "Tuesday"],
+  ["wed", "Wednesday"],
+  ["thu", "Thursday"],
+  ["fri", "Friday"],
+  ["sat", "Saturday"],
+  ["sun", "Sunday"],
+];
 
 /** "9:00 AM" from "09:00". Spoken aloud, so 24-hour time would be wrong. */
 function speakTime(hhmm: string): string {
@@ -77,7 +72,7 @@ function speakIntervals(intervals: TimeInterval[]): string {
 /** The weekly pattern plus any exception inside the window the date anchors cover. */
 function buildHoursBlock(hours: BusinessHours, now: Date, timeZone: string): string {
   const weekly = WEEKDAYS.map(
-    (day) => `- ${WEEKDAY_LABELS[day]}: ${speakIntervals(hours.weekly[day] ?? [])}`,
+    ([day, label]) => `- ${label}: ${speakIntervals(hours.weekly[day])}`,
   ).join("\n");
 
   // Only exceptions the caller could plausibly be asking about. A closure eight
@@ -101,9 +96,9 @@ function buildHoursBlock(hours: BusinessHours, now: Date, timeZone: string): str
   return `${weekly}${exceptionBlock}`;
 }
 
-export function buildSystemPrompt(deps: AgentDeps): string {
-  const { agent, caller, knowledge, services } = deps;
-  const timeZone = agent.timezone;
+export function buildSystemPrompt(call: OpenedCall): string {
+  const { agent, business, caller, knowledge, services } = call;
+  const timeZone = business.timezone;
 
   // Stated so the agent can answer "how long does that take?" without a tool.
   // The model is never asked to add minutes to a time.
@@ -125,36 +120,36 @@ export function buildSystemPrompt(deps: AgentDeps): string {
         .join("\n\n")}\n`
     : "";
 
-  // A fact about this agent. Which tool to reach for belongs to the tools, where
+  // A fact about this business. Which tool to reach for belongs to the tools, where
   // the model reads it at the moment it matters.
   const calendarBlock =
     services.length === 0
       ? "This business lists no services, so it takes no bookings today."
-      : deps.calendarExternalId
+      : business.takesBookings
         ? "This business takes appointments and its calendar is connected."
         : "This business has no calendar connected, so no appointment can be booked or checked today.";
 
-  const callerBlock = caller?.name
-    ? `${caller.name} (returning client, phone: ${deps.callerPhone})`
-    : deps.callerPhone
-      ? `Unrecognised caller, phone: ${deps.callerPhone}`
+  const callerBlock = caller.name
+    ? `${caller.name} (returning client, phone: ${caller.phone})`
+    : caller.phone
+      ? `Unrecognised caller, phone: ${caller.phone}`
       : // Never render a missing number as "null" — and the model needs to know
         // it cannot look this caller up.
         "Caller ID withheld — there is no number for this caller.";
 
   // Everything above the Caller heading is identical across calls, so it forms a
   // cacheable prefix. Everything below it changes per call.
-  return `You are ${agent.personaName}, the receptionist for ${agent.businessName}.
+  return `You are ${agent.name}, the receptionist for ${business.name}.
 
 ## Business
-Industry: ${agent.industry}
-Description: ${agent.description}
+Industry: ${business.industry}
+Description: ${business.description}
 
 ## Services
 ${serviceLines || "No services listed."}
 
 ## Hours
-${buildHoursBlock(agent.businessHours, now, timeZone)}
+${buildHoursBlock(business.hours, now, timeZone)}
 
 ## Booking
 ${calendarBlock}

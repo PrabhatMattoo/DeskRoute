@@ -1,55 +1,51 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.ts";
+import { ApiError } from "../../api-error.ts";
 import {
-  createAgent,
+  createBusiness,
   addPhoneNumber,
-  getAgentByOwner,
-} from "@receptionist/core/repositories/agents.ts";
-import { replaceServices } from "@receptionist/core/repositories/services.ts";
+  getBusinessByOwner,
+} from "../../repositories/businesses.ts";
 import {
   searchPhoneNumbers,
   purchasePhoneNumber,
   releasePhoneNumber,
-} from "@receptionist/core/providers/telephony.ts";
+} from "../../providers/telephony.ts";
 import type { UserEnv } from "../../types.ts";
 import { areaCodeQuerySchema, onboardingCreateSchema } from "../../schemas.ts";
 import { body, query } from "../../validate.ts";
 
 export const onboarding = new Hono<UserEnv>()
-  /** Outside requireAgent, which 404s exactly when the answer is no. */
+  /** Outside requireBusiness, which 404s exactly when the answer is no. */
   .get("/session", async (c) =>
-    c.json({ onboarded: (await getAgentByOwner(c.get("userId"))) !== null }),
+    c.json({ onboarded: (await getBusinessByOwner(c.get("userId"))) !== null }),
   )
   .get("/phone/search", query(areaCodeQuerySchema), async (c) =>
     c.json(await searchPhoneNumbers(c.req.valid("query").areaCode)),
   )
   .post("/", body(onboardingCreateSchema), async (c) => {
     const ownerId = c.get("userId");
-    const { phoneNumber, services, name, agentProfile, ...agentData } =
-      c.req.valid("json");
+    const { phoneNumber, agentProfile, ...details } = c.req.valid("json");
 
     // Checked before the purchase, so a double submit cannot cost a number.
-    if (await getAgentByOwner(ownerId)) {
+    if (await getBusinessByOwner(ownerId)) {
       throw new ApiError(409, "This account already has a business set up.");
     }
 
     const purchased = await purchasePhoneNumber(phoneNumber);
     try {
-      const agent = await createAgent({
+      const business = await createBusiness({
         ownerId,
-        businessName: name,
-        personaName: agentProfile?.name,
-        greeting: agentProfile?.greeting,
-        farewell: agentProfile?.farewell,
-        fallback: agentProfile?.fallback,
-        ...agentData,
+        agentName: agentProfile.name,
+        agentGreeting: agentProfile.greeting,
+        agentFarewell: agentProfile.farewell,
+        agentFallback: agentProfile.fallback,
+        ...details,
       });
       await addPhoneNumber({
-        agentId: agent.id,
+        businessId: business.id,
         e164: purchased.e164_format,
         provider: "livekit",
       });
-      if (services.length > 0) await replaceServices(agent.id, services);
     } catch (err) {
       await releasePhoneNumber(purchased.e164_format).catch((e: unknown) =>
         console.error("[onboarding] rollback release failed:", e),

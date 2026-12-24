@@ -1,21 +1,21 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../../types.ts";
-import { periodStart } from "@receptionist/core/domain/business-hours.ts";
+import type { BusinessEnv } from "../../types.ts";
+import { periodStart } from "../../domain/business-hours.ts";
 import {
   countAfterHoursCalls,
   countCalls,
   countAbandonedCalls,
   countConfirmedBookings,
   countPendingEscalations,
-} from "@receptionist/core/repositories/metrics.ts";
+} from "../../repositories/metrics.ts";
 import { metricsQuerySchema } from "../../schemas.ts";
 import { query } from "../../validate.ts";
 
-export const metrics = new Hono<AppEnv>().get(
+export const metrics = new Hono<BusinessEnv>().get(
   "/",
   query(metricsQuerySchema),
   async (c) => {
-    const { id: agentId, timezone, businessHours } = c.get("agent");
+    const { id: businessId, timezone, businessHours } = c.get("business");
     const since = periodStart(c.req.valid("query").period, timezone);
 
     const [
@@ -25,11 +25,11 @@ export const metrics = new Hono<AppEnv>().get(
       abandonedCalls,
       afterHoursCalls,
     ] = await Promise.all([
-      countCalls(agentId, since),
-      countConfirmedBookings(agentId, since),
-      countPendingEscalations(agentId),
-      countAbandonedCalls(agentId, since),
-      countAfterHoursCalls(agentId, since, businessHours, timezone),
+      countCalls(businessId, since),
+      countConfirmedBookings(businessId, since),
+      countPendingEscalations(businessId),
+      countAbandonedCalls(businessId, since),
+      countAfterHoursCalls(businessId, since, businessHours, timezone),
     ]);
 
     return c.json({

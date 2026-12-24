@@ -1,7 +1,12 @@
 import { Hono } from "hono";
-import { auth } from "@receptionist/core/auth.ts";
-import type { AppEnv, UserEnv } from "./types.ts";
-import { requireAgent, requireUser } from "./middleware/access.ts";
+import { auth } from "./auth.ts";
+import type { BusinessEnv, UserEnv } from "./types.ts";
+import {
+  requireAgent,
+  requireBusiness,
+  requireCall,
+  requireUser,
+} from "./middleware/access.ts";
 import { health } from "./modules/health/route.ts";
 import { signIn } from "./modules/sign-in/route.ts";
 import { onboarding } from "./modules/onboarding/route.ts";
@@ -13,8 +18,8 @@ import { appointments } from "./modules/appointments/route.ts";
 import { services } from "./modules/services/route.ts";
 import { settings } from "./modules/settings/route.ts";
 import { calendar } from "./modules/calendar/route.ts";
-import { telephony } from "./modules/telephony/route.ts";
-import { agent } from "./modules/agent/route.ts";
+import { testSession } from "./modules/test-session/route.ts";
+import { duringCall, openCall } from "./modules/agent/route.ts";
 
 const publicRoutes = new Hono()
   .route("/health", health)
@@ -23,8 +28,8 @@ const publicRoutes = new Hono()
 
 const signedInRoutes = new Hono<UserEnv>().use(requireUser).route("/", onboarding);
 
-const businessRoutes = new Hono<AppEnv>()
-  .use(requireUser, requireAgent)
+const businessRoutes = new Hono<BusinessEnv>()
+  .use(requireUser, requireBusiness)
   .route("/metrics", metrics)
   .route("/calls", calls)
   .route("/escalations", escalations)
@@ -33,13 +38,17 @@ const businessRoutes = new Hono<AppEnv>()
   .route("/services", services)
   .route("/settings", settings)
   .route("/calendar", calendar)
-  .route("/phone", telephony)
-  .route("/agent", agent);
+  .route("/test-session", testSession);
 
-/** A route joins one of the three groups, and the group carries the check. */
+const agentRoutes = new Hono()
+  .route("/calls", new Hono().use(requireAgent).route("/", openCall))
+  .route("/call", new Hono().use(requireCall).route("/", duringCall));
+
+/** A route joins one of the four groups, and the group carries the check. */
 export const routes = new Hono()
   .route("/", publicRoutes)
   .route("/onboarding", signedInRoutes)
-  .route("/admin", businessRoutes);
+  .route("/admin", businessRoutes)
+  .route("/agent", agentRoutes);
 
 export type AppRoutes = typeof routes;

@@ -1,9 +1,7 @@
 import { serve } from "@hono/node-server";
 import { env } from "./env.ts";
-import { createApp } from "./app.ts";
-import { closeDb } from "@receptionist/core/db/client.ts";
-
-const app = createApp();
+import { app } from "./app.ts";
+import { closeDb } from "./db/client.ts";
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, () => {
   console.log(`[server] listening on http://localhost:${env.PORT}`);

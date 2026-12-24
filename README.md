@@ -8,7 +8,7 @@ It is self-hosted and open source. You run it, you own the data, and one deploym
 
 Follow one call from the moment the phone rings.
 
-A customer dials your number. LiveKit answers the SIP leg and hands the call to the agent worker, which looks the dialled number up in `phone_numbers` to decide which business is being called. That agent builds its system prompt from everything you have configured — your services and prices, your opening hours, the whole knowledge base — and starts talking. A fixed sentence telling the caller they are speaking to an AI plays first, mentioning recording only when recording is switched on, and your own greeting comes right after.
+A customer dials your number. LiveKit answers the SIP leg and hands the call to the agent, which asks the API who was dialled. The API finds the business by the number and answers with everything you have configured, and the agent builds its system prompt from that — your services and prices, your opening hours, the whole knowledge base — and starts talking. A fixed sentence telling the caller they are speaking to an AI plays first, mentioning recording only when recording is switched on, and your own greeting comes right after.
 
 From there it is a conversation. Speech becomes text, the model replies, the reply becomes speech, and an audio turn detector works out when the caller has actually finished rather than just paused. Most questions never need a tool call: pricing, hours and knowledge-base answers are already in the prompt, so the agent just says them. When a caller wants to book, the agent asks what service and roughly when; the backend works out which slots genuinely exist from your hours and that service's length, and reads back two or three. The caller picks one, the agent takes their name, and the appointment is written into your calendar. A question the agent cannot answer is flagged for you instead of guessed at. When the call ends, the transcript is pulled out, a summary is written, and the record is closed.
 
@@ -27,7 +27,7 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 - **Recordings with transcript and summary.** A recorded call keeps its audio alongside the full transcript and an AI-written summary. The transcript and summary are kept whether or not the audio is.
 - **Test your agent from the browser.** Talk to it live from the dashboard with no phone call. Nothing is recorded and no call is logged, but booking is real: a test session writes a genuine appointment and calendar event.
 - **An admin dashboard.** The call log, a queue for answering escalations, a day-by-day view of what is booked, the knowledge base, and settings.
-- **More than one business per install.** Every table carries an agent id, so a second business, a second location or a second line is simply another row.
+- **More than one business per install.** Every table carries a business id, so a second business, a second location or a second line is simply another row.
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ From there it is a conversation. Speech becomes text, the model replies, the rep
 | Calendar | Google Calendar API |
 | Recordings | Cloudflare R2 |
 | Frontend | React 19 + Vite + TypeScript |
-| Validation and types | Zod schemas in `packages/shared`, shared by every package and the browser |
+| Validation and types | Zod schemas in the API, whose routes give the dashboard and the agent their types |
 | UI | Tailwind v4 + shadcn/ui on Base UI primitives |
 | Design tokens | A warm LCH ladder from one anchor and a contrast dial, with laws and contrast floors enforced by test |
 | Data fetching | TanStack Query v5 |
@@ -91,48 +91,13 @@ cd DeskRoute
 pnpm install
 ```
 
-This is a pnpm workspace. Three processes run the product — `apps/api`, `apps/voice` and `apps/web`. `packages/core` holds the database, repositories, providers and domain logic they share, and `packages/shared` holds the Zod schemas every package validates and types against, the browser included.
+This is a pnpm workspace. It holds three apps. `apps/api` owns the database, sign-in, Google and bookings. `apps/voice` is the agent, which holds the conversation and reaches everything else through the API. `apps/web` is the dashboard, which the API serves in production.
 
 ### Environment
 
-Each package ships an `.env.example` beside it. Copy each to `.env` and fill it in.
+Two of the apps have settings of their own. Copy `apps/api/.env.example` and `apps/voice/.env.example` to `.env` beside them and fill them in. Each file says what every setting is for.
 
-**`apps/api/.env`** and **`apps/voice/.env`** share the first block:
-
-```env
-DATABASE_URL=postgresql://deskroute:deskroute@localhost:5442/deskroute
-LIVEKIT_URL=                   # wss://your-project.livekit.cloud
-LIVEKIT_API_KEY=
-LIVEKIT_API_SECRET=
-BETTER_AUTH_SECRET=            # openssl rand -base64 32
-BETTER_AUTH_URL=               # http://localhost:5173 in development
-
-# Google Calendar and Google sign-in. Set both, or neither.
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-
-# Recording storage. Set all four, or none to run without recording.
-R2_ACCOUNT_ID=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
-```
-
-**`apps/api/.env`** adds:
-
-```env
-PORT=8080
-```
-
-**`apps/voice/.env`** adds:
-
-```env
-LLM_PROVIDER=                  # "livekit" (default) or "openrouter"
-LLM_MODEL=                     # id in the selected provider's format, e.g. google/gemini-3.5-flash
-SUMMARY_LLM_MODEL=             # model for post-call summaries (can match LLM_MODEL)
-OPENROUTER_API_KEY=            # required when LLM_PROVIDER=openrouter
-OPENROUTER_BASE_URL=           # https://openrouter.ai/api/v1
-```
+The LiveKit settings and `AGENT_API_KEY` are the same in both. Everything else belongs to one side: the agent never holds the database password or the Google settings.
 
 The dashboard needs no settings of its own.
 
@@ -142,7 +107,7 @@ The dashboard needs no settings of its own.
 2. Under [Google Auth Platform](https://console.cloud.google.com/auth/overview), fill in the app's name and your email, and choose **External**.
 3. Under **Audience**, press **Publish app**. An app left in Testing loses its access to your calendar after 7 days.
 4. Under **Clients**, create a **Web application** and add one authorized redirect URI: your `BETTER_AUTH_URL` followed by `/api/auth/callback/google`.
-5. Copy the client ID and the secret into both `.env` files. Google shows the secret only once.
+5. Copy the client ID and the secret into `apps/api/.env`. Google shows the secret only once.
 
 Google warns that it hasn't verified the app when you connect. It is your own app, so choose **Advanced** and continue.
 

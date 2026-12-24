@@ -3,14 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  WEEKDAYS,
-  type BusinessHours,
-  type BookingPolicy,
-  type HoursException,
-  type TimeInterval,
-  type Weekday,
-} from '@receptionist/shared'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NumberField } from '@/components/ui/number-field'
@@ -19,22 +11,29 @@ import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import { formatDate, UNIT } from '@/lib/formatters'
-import type { AppSettings } from '@/lib/api-types'
+import type {
+  AppSettings,
+  BookingPolicy,
+  BusinessHours,
+  HoursException,
+  TimeInterval,
+  Weekday,
+} from '@/lib/api-types'
 import { Section, Row, SubRow } from './SettingsList'
 import { RecordDrawer } from './RecordDrawer'
 import { useRecordDraft } from './useRecordDraft'
 import { useServerSeed } from './useServerSeed'
 import { SaveBar } from './SaveBar'
 
-const DAY_LABELS: Record<Weekday, string> = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-}
+const DAYS: { day: Weekday; label: string }[] = [
+  { day: 'mon', label: 'Monday' },
+  { day: 'tue', label: 'Tuesday' },
+  { day: 'wed', label: 'Wednesday' },
+  { day: 'thu', label: 'Thursday' },
+  { day: 'fri', label: 'Friday' },
+  { day: 'sat', label: 'Saturday' },
+  { day: 'sun', label: 'Sunday' },
+]
 
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -112,7 +111,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
     clear: clearDraft,
   } = useRecordDraft<{ index: number | null; value: HoursException }>()
 
-  const dayProblems = WEEKDAYS.map((d) => intervalProblem(hours.weekly[d] ?? []))
+  const dayProblems = DAYS.map(({ day }) => intervalProblem(hours.weekly[day]))
   const exceptionProblems = hours.exceptions.map((e) => intervalProblem(e.intervals))
   const hasProblem = [...dayProblems, ...exceptionProblems].some(Boolean)
 
@@ -188,8 +187,8 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
         title="Opening hours"
         lede="Your agent only offers times inside these hours."
       >
-        {WEEKDAYS.map((day, dayIndex) => {
-          const intervals = hours.weekly[day] ?? []
+        {DAYS.map(({ day, label }, dayIndex) => {
+          const intervals = hours.weekly[day]
           const open = intervals.length > 0
           const problem = dayProblems[dayIndex]
           return (
@@ -203,9 +202,9 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
                   onCheckedChange={(on) =>
                     setDay(day, on ? [{ start: '09:00', end: '17:00' }] : [])
                   }
-                  aria-label={`Open on ${DAY_LABELS[day]}`}
+                  aria-label={`Open on ${label}`}
                 />
-                <span className="font-medium text-foreground">{DAY_LABELS[day]}</span>
+                <span className="font-medium text-foreground">{label}</span>
               </div>
 
               <div className="flex shrink-0 flex-col items-end gap-2">

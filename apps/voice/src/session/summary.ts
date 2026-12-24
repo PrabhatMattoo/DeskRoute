@@ -1,5 +1,5 @@
 import { llm } from "@livekit/agents";
-import type { TranscriptEntry } from "@receptionist/core/db/schema.ts";
+import type { TranscriptEntry } from "../api.ts";
 import { env } from "../env.ts";
 import { buildLLM } from "./pipeline.ts";
 

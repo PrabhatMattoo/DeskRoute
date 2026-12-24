@@ -13,7 +13,7 @@ export const INDUSTRIES = [
   'Professional services',
 ] as const
 
-/** A picker sentinel. `agents.industry` reaches the system prompt verbatim. */
+/** A picker sentinel. `businesses.industry` reaches the system prompt verbatim. */
 export const OTHER = 'Something else'
 
 /** True when the stored value came from the free-text box rather than the list. */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { callOutcomeEnum } from "./db/schema.ts";
 import {
   agentProfileSchema,
   agentSetupSchema,
@@ -7,7 +8,7 @@ import {
   longText,
   serviceDraftSchema,
   shortText,
-} from "@receptionist/shared";
+} from "./domain/schemas.ts";
 
 /** An unknown zone would throw inside the call, where every date is formatted with it. */
 const ianaTimezone = shortText.refine(
@@ -40,24 +41,17 @@ export const updateSettingsSchema = z.object({
   agent: agentProfileSchema.partial().optional(),
 });
 
-/** What it takes to answer a phone. Services and description belong to the
- *  setup checklist, and are accepted here for an import that sends them. */
+/** What it takes to answer a phone. Everything else waits on the setup checklist. */
 export const onboardingCreateSchema = z.object({
   name: shortText.min(1, "Give the business a name."),
   industry: shortText,
-  description: longText.default(""),
-  services: z.array(serviceDraftSchema).max(100).default([]),
-  timezone: ianaTimezone.default("UTC"),
-  agentProfile: agentProfileSchema.optional(),
+  timezone: ianaTimezone,
+  agentProfile: agentProfileSchema,
   phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
 export const escalationResolveSchema = z.object({
   answer: longText.min(1, "Write an answer first."),
-});
-
-export const phoneProvisionSchema = z.object({
-  phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
 export const calendarSelectSchema = z.object({
@@ -83,3 +77,49 @@ export const escalationsQuerySchema = z.object({
 export const areaCodeQuerySchema = z.object({
   areaCode: shortText.optional(),
 });
+
+/* What the agent sends during a call. */
+
+const spokenName = shortText.trim().nullable();
+
+export const callOpenSchema = z.union([
+  z.object({
+    callId: z.uuid(),
+    roomName: shortText,
+    dialledNumber: shortText,
+    callerPhone: shortText.min(1).nullable(),
+  }),
+  z.object({ testBusinessId: z.uuid() }),
+]);
+
+export const callerNameSchema = z.object({ name: shortText.trim().min(1) });
+
+export const questionSchema = z.object({
+  question: longText.trim().min(1),
+  callerName: spokenName,
+  transcriptExcerpt: longText.nullable(),
+});
+
+export const availabilityQuerySchema = z.object({
+  serviceId: z.uuid(),
+  date: z.iso.date().optional(),
+  partOfDay: z.enum(["morning", "afternoon", "evening"]).optional(),
+});
+
+export const bookingSchema = z.object({
+  id: z.uuid(),
+  serviceId: z.uuid(),
+  start: z.iso.datetime(),
+  callerName: spokenName,
+});
+
+export const callEndSchema = z.object({
+  outcome: z.enum(callOutcomeEnum.enumValues),
+  transcript: z
+    .array(
+      z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }),
+    )
+    .max(5_000),
+});
+
+export const callSummarySchema = z.object({ summary: longText.trim().min(1) });

@@ -1,6 +1,4 @@
-import { createApp } from "../../app.ts";
-
-export const app = createApp();
+import { app } from "../../app.ts";
 
 export const OWNER = {
   name: "Dana Whitfield",

@@ -1,8 +1,10 @@
+/** Reads `process.env` only. In development Node loads the `.env` file beside this app into it. */
 import { z } from "zod";
-import { parseEnv } from "@receptionist/core/env.ts";
 
 const envSchema = z
   .object({
+    API_URL: z.url(),
+    AGENT_API_KEY: z.string().min(32),
     /** "livekit" shares the gateway with STT and TTS. "openrouter" needs credits. */
     LLM_PROVIDER: z.enum(["livekit", "openrouter"]).default("livekit"),
     /** Model id in the selected provider's format. */
@@ -24,4 +26,14 @@ const envSchema = z
     }
   });
 
-export const env = parseEnv(envSchema, process.env);
+/** Blank counts as unset, so `FOO=` falls through to `.optional()` and `.default()`. */
+const present = Object.fromEntries(
+  Object.entries(process.env).filter(([, value]) => value !== ""),
+);
+
+const parsed = envSchema.safeParse(present);
+if (!parsed.success) {
+  throw new Error(`invalid environment variables\n${z.prettifyError(parsed.error)}`);
+}
+
+export const env = parsed.data;

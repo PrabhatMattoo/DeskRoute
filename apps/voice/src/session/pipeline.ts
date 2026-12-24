@@ -1,22 +1,18 @@
-import type { llm, voice } from "@livekit/agents";
+import type { VAD, llm, voice } from "@livekit/agents";
 import { inference } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
-import type * as silero from "@livekit/agents-plugin-silero";
 import { TelephonyBackgroundVoiceCancellation } from "@livekit/noise-cancellation-node";
 import { env } from "../env.ts";
 
-/**
- * Pinned in one place and asserted in tests. universal-3-5-pro biases
- * transcription on what the agent just said, which is what fixes misheard names.
- */
-export const STT_MODEL = "assemblyai/universal-3-5-pro" as const;
-export const TTS_MODEL = "cartesia/sonic-3.5" as const;
+/** Biases its transcription on what the agent just said, which fixes misheard names. */
+const STT_MODEL = "assemblyai/universal-3-5-pro" as const;
+const TTS_MODEL = "cartesia/sonic-3.5" as const;
 const TTS_VOICE = "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc";
 
 export type SessionConfigInput = {
   /** Browser test session from the dashboard, rather than a real SIP call. */
-  isTestSession: boolean;
-  vad: silero.VAD;
+  isTest: boolean;
+  vad: VAD;
   /** Biased into STT: a misheard service name derails a booking. */
   keyterms?: string[];
 };
@@ -24,8 +20,6 @@ export type SessionConfigInput = {
 export type SessionConfig = {
   sessionOptions: voice.AgentSessionOptions;
   inputOptions: Partial<voice.RoomInputOptions>;
-  sttModel: typeof STT_MODEL;
-  ttsModel: typeof TTS_MODEL;
 };
 
 /**
@@ -43,7 +37,7 @@ export function buildLLM(model: string): llm.LLM {
   return new inference.LLM({ model: model as inference.LLMModels });
 }
 
-/** Business and service names, de-duplicated, so this module needs no agent type. */
+/** Business and service names, de-duplicated, for STT to listen for. */
 export function buildKeyterms(businessName: string, serviceNames: string[]): string[] {
   return [
     ...new Set([businessName, ...serviceNames].map((t) => t?.trim()).filter(Boolean)),
@@ -52,7 +46,7 @@ export function buildKeyterms(businessName: string, serviceNames: string[]): str
 
 /** Pure, so the pipeline is assertable without booting a worker. */
 export function buildSessionConfig({
-  isTestSession,
+  isTest,
   vad,
   keyterms = [],
 }: SessionConfigInput): SessionConfig {
@@ -75,10 +69,8 @@ export function buildSessionConfig({
 
   return {
     sessionOptions,
-    inputOptions: isTestSession
+    inputOptions: isTest
       ? {}
       : { noiseCancellation: TelephonyBackgroundVoiceCancellation() },
-    sttModel: STT_MODEL,
-    ttsModel: TTS_MODEL,
   };
 }

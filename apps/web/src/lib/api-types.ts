@@ -1,7 +1,7 @@
-import type { InferResponseType } from 'hono/client'
+import type { InferRequestType, InferResponseType } from 'hono/client'
 import type { client } from './client'
 
-/** The response shapes, inferred from the handlers so a route change surfaces here. */
+/** Every shape is inferred from the handlers, so a route change surfaces here. */
 
 export type CallListItem = InferResponseType<typeof client.admin.calls.$get, 200>[number]
 export type CallDetail = InferResponseType<
@@ -25,3 +25,16 @@ export type AppSettings = InferResponseType<typeof client.admin.settings.$get, 2
 export type CalendarStatus = InferResponseType<typeof client.admin.calendar.$get, 200>
 export type BookableCalendar = CalendarStatus['calendars'][number]
 export type SignInOptions = InferResponseType<(typeof client)['sign-in']['$get'], 200>
+
+export type CallOutcome = NonNullable<CallListItem['outcome']>
+export type EscalationStatus = EscalationItem['status']
+export type AppointmentStatus = AppointmentItem['status']
+
+export type Service = AppSettings['business']['services'][number]
+export type ServiceDraft = InferRequestType<typeof client.admin.services.$post>['json']
+export type AgentProfile = AppSettings['agent']
+export type BookingPolicy = AppSettings['business']['bookingPolicy']
+export type BusinessHours = AppSettings['business']['businessHours']
+export type HoursException = BusinessHours['exceptions'][number]
+export type Weekday = keyof BusinessHours['weekly']
+export type TimeInterval = BusinessHours['weekly'][Weekday][number]

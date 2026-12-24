@@ -20,18 +20,14 @@
     "test": "vitest run --project=!live",
     "test:live": "node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run --project=live",
     "db:up": "docker compose up -d --wait",
-    "db:generate": "pnpm -F @receptionist/core exec drizzle-kit generate",
-    "db:migrate": "node --env-file=apps/api/.env packages/core/src/db/migrate.ts",
+    "db:generate": "pnpm -F api db:generate",
+    "db:migrate": "pnpm -F api db:migrate",
     "reset-password": "pnpm -F api reset-password"
   },
   "devDependencies": {
-    "@livekit/agents": "1.12.1",
-    "@receptionist/core": "workspace:*",
-    "@types/pg": "8.23.1",
     "concurrently": "10.1.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
-    "pg": "8.23.1",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
     "vitest": "5.1.2"

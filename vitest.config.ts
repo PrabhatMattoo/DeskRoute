@@ -1,14 +1,16 @@
 import { defineConfig } from "vitest/config";
 
-/** Made up, so no unit or integration test can reach a real account. */
+/** Made up, so no test here can reach a real account. */
 const env = {
   PORT: "8080",
   DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none",
+  BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
+  BETTER_AUTH_URL: "http://localhost:5173",
+  AGENT_API_KEY: "test-agent-key-of-at-least-32-characters",
+  API_URL: "http://api.example.com",
   LIVEKIT_URL: "wss://test.livekit.cloud",
   LIVEKIT_API_KEY: "test-key",
   LIVEKIT_API_SECRET: "test-secret",
-  BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
-  BETTER_AUTH_URL: "http://localhost:5173",
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
   LLM_MODEL: "anthropic/claude-haiku-4.5",
@@ -19,6 +21,7 @@ const env = {
 
 const INTEGRATION = "**/*.int.test.ts";
 const LIVE = "**/*.live.test.ts";
+const HELPERS = "apps/api/src/tests/helpers";
 
 export default defineConfig({
   test: {
@@ -27,27 +30,20 @@ export default defineConfig({
         test: {
           name: "unit",
           env,
-          include: ["{apps/api,apps/voice,packages/core}/**/*.test.ts"],
-          exclude: ["**/node_modules/**", INTEGRATION, LIVE],
-          setupFiles: ["tests/setup.unit.ts"],
+          include: ["apps/{api,voice}/src/tests/*.test.ts"],
+          exclude: [INTEGRATION, LIVE],
         },
       },
       {
         test: {
           name: "int",
           env,
-          include: [`{apps,packages}/${INTEGRATION}`],
-          globalSetup: ["tests/database.ts"],
-          setupFiles: ["tests/setup.int.ts"],
+          include: [INTEGRATION],
+          globalSetup: [`${HELPERS}/database.ts`],
+          setupFiles: [`${HELPERS}/setup.int.ts`],
         },
       },
-      {
-        test: {
-          name: "live",
-          include: [`{apps,packages}/${LIVE}`],
-          testTimeout: 60_000,
-        },
-      },
+      { test: { name: "live", include: [LIVE], testTimeout: 60_000 } },
       "apps/web",
     ],
   },

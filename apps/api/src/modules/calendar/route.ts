@@ -1,12 +1,11 @@
 import { Hono } from "hono";
-import { ApiError } from "@receptionist/core/api-error.ts";
-import { auth } from "@receptionist/core/auth.ts";
-import { listOwnedCalendars } from "@receptionist/core/providers/calendar.ts";
-import { getGoogleAccessToken } from "@receptionist/core/providers/google-access.ts";
-import { updateAgent } from "@receptionist/core/repositories/agents.ts";
-import { CALENDAR_SCOPES } from "@receptionist/shared";
+import { ApiError } from "../../api-error.ts";
+import { auth } from "../../auth.ts";
+import { getGoogleAccessToken } from "../../providers/google-access.ts";
+import { updateBusiness } from "../../repositories/businesses.ts";
+import { CALENDAR_SCOPES, listOwnedCalendars } from "../../providers/calendar.ts";
 import { calendarSelectSchema } from "../../schemas.ts";
-import type { AppEnv } from "../../types.ts";
+import type { BusinessEnv } from "../../types.ts";
 import { body } from "../../validate.ts";
 
 /** Every calendar a booking could go into today, asked of Google rather than remembered. */
@@ -24,14 +23,16 @@ async function listBookableCalendars(userId: string, headers: Headers) {
   return calendars.flat();
 }
 
-export const calendar = new Hono<AppEnv>()
+export const calendar = new Hono<BusinessEnv>()
   .get("/", async (c) => {
-    const { calendarAccountId, calendarExternalId } = c.get("agent");
+    const { calendarAccountId, calendarExternalId } = c.get("business");
     const calendars = await listBookableCalendars(c.get("userId"), c.req.raw.headers);
     const connected = calendars.find(
       ({ accountId, id }) => accountId === calendarAccountId && id === calendarExternalId,
     );
     return c.json({
+      /** What the dashboard asks Google for when it links an account. */
+      scopes: CALENDAR_SCOPES,
       calendars,
       connected: connected ?? null,
       broken: calendarAccountId !== null && !connected,
@@ -48,7 +49,7 @@ export const calendar = new Hono<AppEnv>()
       throw new ApiError(409, "That calendar isn't available any more. Choose another.");
     }
 
-    await updateAgent(c.get("agent").id, {
+    await updateBusiness(c.get("business").id, {
       calendarAccountId: accountId,
       calendarExternalId: calendarId,
     });
@@ -56,7 +57,7 @@ export const calendar = new Hono<AppEnv>()
   })
   // The Google account stays linked, since it can also be how the owner signs in.
   .delete("/", async (c) => {
-    await updateAgent(c.get("agent").id, {
+    await updateBusiness(c.get("business").id, {
       calendarAccountId: null,
       calendarExternalId: null,
     });

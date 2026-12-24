@@ -1,54 +1,23 @@
+import { randomUUID } from "node:crypto";
 import { llm } from "@livekit/agents";
+import { parseResponse } from "hono/client";
 import { z } from "zod";
-import type { AgentDeps } from "./deps.ts";
-import { createEscalation } from "@receptionist/core/repositories/escalations.ts";
-import { setCallerName } from "@receptionist/core/repositories/callers.ts";
-import {
-  fetchBusyRanges,
-  createCalendarEvent,
-  deleteCalendarEvent,
-} from "@receptionist/core/providers/calendar.ts";
-import {
-  describeAppointmentWindow,
-  describeDate,
-  describeSlot,
-  filterByBusy,
-  serviceByName,
-  generateCandidateSlots,
-  isOpenOn,
-} from "@receptionist/core/domain/scheduling.ts";
-import {
-  createAppointment,
-  attachExternalEvent,
-  releaseToRequested,
-  getUpcomingByPhone,
-  cancelAppointmentById,
-  SlotTaken,
-} from "@receptionist/core/repositories/appointments.ts";
+import type { Call } from "./call.ts";
+import { describeDate, describeTime } from "./spoken-time.ts";
 
-/** How many times the agent reads out at once. More than three is unfollowable. */
-const MAX_SLOTS_OFFERED = 3;
+const NO_CALENDAR =
+  "The calendar could not be read, so no time can be offered. Tell the caller the team will call back, then call createEscalation with their request.";
 
-/** How far ahead to search when the caller did not name a day. */
-const DEFAULT_SEARCH_DAYS = 14;
+export function createAgentTools(call: Call) {
+  const { api, business } = call;
 
-export function createAgentTools(deps: AgentDeps) {
-  const agentId = deps.agent.id;
-  const timeZone = deps.agent.timezone;
-
-  /**
-   * A name given now beats one already stored, because people correct themselves.
-   * Remembering it needs a caller row, which an anonymous caller does not have.
-   */
-  async function resolveCallerName(spoken: string | null): Promise<string | null> {
-    const given = spoken?.trim() || null;
-
-    if (given && deps.caller) {
-      const updated = await setCallerName(agentId, deps.caller.id, given);
-      if (updated) deps.caller = updated;
-    }
-
-    return given ?? deps.caller?.name ?? null;
+  /** A name given now beats one on file, because people correct themselves. */
+  async function saveCallerName(spoken: string | null): Promise<string | null> {
+    const name = spoken?.trim();
+    if (!name) return call.caller.name;
+    await parseResponse(api.caller.$put({ json: { name } }));
+    call.caller.name = name;
+    return name;
   }
 
   const conversation = {
@@ -75,21 +44,13 @@ export function createAgentTools(deps: AgentDeps) {
       }),
       execute: async ({ question, callerName, transcriptExcerpt }, { ctx }) => {
         ctx.speechHandle.allowInterruptions = false;
-        // `escalations.call_id` is a foreign key to a row written after the
-        // greeting, so this waits rather than moving the insert onto the call path.
-        const callRowExists = await deps.callRowReady;
-        await createEscalation({
-          agentId,
-          // Unlinked rather than lost: without the row, the FK would reject the
-          // insert and the tool would throw mid-call.
-          callId: callRowExists ? deps.callId : null,
-          callerId: deps.caller?.id ?? null,
-          callerPhone: deps.callerPhone,
-          callerName: await resolveCallerName(callerName),
-          question,
-          transcriptExcerpt,
-        });
-        deps.callState.wasEscalated = true;
+        const name = await saveCallerName(callerName);
+        await parseResponse(
+          api.questions.$post({
+            json: { question, callerName: name, transcriptExcerpt },
+          }),
+        );
+        call.wasEscalated = true;
         return { escalated: true };
       },
     }),
@@ -108,15 +69,9 @@ export function createAgentTools(deps: AgentDeps) {
           ),
       }),
       execute: async ({ name }) => {
-        // An anonymous caller has no row to attach a name to.
-        if (!deps.caller) return { saved: false };
-
-        const updated = await setCallerName(agentId, deps.caller.id, name);
-        if (!updated) return { saved: false };
-
-        // Keep in-memory deps in step so the rest of this call uses the name.
-        deps.caller = updated;
-        return { saved: true };
+        const { saved } = await parseResponse(api.caller.$put({ json: { name } }));
+        if (saved) call.caller.name = name.trim();
+        return { saved };
       },
     }),
 
@@ -127,8 +82,7 @@ export function createAgentTools(deps: AgentDeps) {
         "Returns an empty list and a message when the number is withheld or no booking stands.",
       parameters: z.object({}),
       execute: async () => {
-        // A shared placeholder key would read one caller's appointments to another.
-        if (!deps.callerPhone) {
+        if (!call.caller.phone) {
           return {
             appointments: [],
             message:
@@ -136,22 +90,11 @@ export function createAgentTools(deps: AgentDeps) {
               "Ask the caller which number the appointment was booked under.",
           };
         }
-        const upcoming = await getUpcomingByPhone(agentId, deps.callerPhone);
-        if (upcoming.length === 0) {
-          return {
-            appointments: [],
-            message: "This number holds no upcoming appointments.",
-          };
-        }
-        return {
-          appointments: upcoming.map((a) => ({
-            id: a.id,
-            service: a.service,
-            startTime: a.startTime?.toISOString() ?? null,
-            endTime: a.endTime?.toISOString() ?? null,
-            status: a.status,
-          })),
-        };
+        const appointments = await parseResponse(api.appointments.$get());
+        for (const { id } of appointments) call.readOut.add(id);
+        return appointments.length > 0
+          ? { appointments }
+          : { appointments, message: "This number holds no upcoming appointments." };
       },
     }),
 
@@ -166,29 +109,17 @@ export function createAgentTools(deps: AgentDeps) {
           .describe("The id of the appointment, copied from lookupAppointments."),
       }),
       execute: async ({ appointmentId }) => {
-        const cancelled = await cancelAppointmentById(appointmentId, agentId);
-        if (!cancelled) {
+        const cancelled =
+          call.readOut.has(appointmentId) &&
+          (await parseResponse(
+            api.appointments[":id"].cancel.$post({ param: { id: appointmentId } }),
+          ));
+        if (!cancelled || !cancelled.cancelled) {
           return {
             error:
               "That id matches no appointment for this business. Call lookupAppointments and read the caller what it returns.",
           };
         }
-
-        if (cancelled.externalEventId && deps.calendarExternalId) {
-          const token = await deps.getGoogleToken();
-          if (token) {
-            try {
-              await deleteCalendarEvent(
-                token,
-                deps.calendarExternalId,
-                cancelled.externalEventId,
-              );
-            } catch (err) {
-              console.error("[agent] deleteCalendarEvent failed:", err);
-            }
-          }
-        }
-
         return { cancelled: true, appointmentId };
       },
     }),
@@ -199,7 +130,7 @@ export function createAgentTools(deps: AgentDeps) {
         "Call it once the caller has said they are finished, for example 'goodbye', 'thanks, that's all' or 'that's everything'.",
       parameters: z.object({}),
       execute: async (_params, { ctx }) => {
-        const farewell = deps.agent.farewell;
+        const { farewell } = call.agent;
         if (farewell) {
           ctx.session.say(farewell, { allowInterruptions: false });
         }
@@ -208,13 +139,13 @@ export function createAgentTools(deps: AgentDeps) {
     }),
   };
 
-  const [firstName, ...otherNames] = deps.services.map((s) => s.name);
+  const [firstName, ...otherNames] = call.services.map((s) => s.name);
 
   // A business with no services has nothing to offer a time for, and a tool the
   // model never receives is a tool it cannot reach for.
   if (firstName === undefined) return conversation;
 
-  const catalogue = deps.services.map((s) => s.name).join(", ");
+  const catalogue = [firstName, ...otherNames].join(", ");
 
   return {
     ...conversation,
@@ -242,100 +173,65 @@ export function createAgentTools(deps: AgentDeps) {
             "The part of day the caller asked for. Null when the caller named none.",
           ),
       }),
-      execute: async ({ service, preferredDate, partOfDay }) => {
-        const calendarId = deps.calendarExternalId;
-        if (!calendarId) {
-          return {
-            error:
-              "This business has no calendar connected, so no time can be offered. Tell the caller the team will call back, then call createEscalation with their request.",
-          };
-        }
-
-        const matched = serviceByName(deps.services, service);
-        if (!matched) {
+      execute: async ({ service: name, preferredDate, partOfDay }) => {
+        const service = call.services.find((s) => s.name === name);
+        if (!service) {
           // A provider that leaves the enum unenforced can return a name the
           // catalogue never held, and a guess here books the wrong length.
           return {
-            error: `"${service}" is not one of this business's services. Tell the caller what it does offer, from: ${catalogue}. Then ask which one they want.`,
+            error: `"${name}" is not one of this business's services. Tell the caller what it does offer, from: ${catalogue}. Then ask which one they want.`,
           };
         }
 
-        const token = await deps.getGoogleToken();
-        if (!token) {
-          return {
-            error:
-              "The calendar connection is not usable, so no time can be offered. Tell the caller the team will call back, then call createEscalation with their request.",
-          };
-        }
-
-        const now = new Date();
-        const hours = deps.agent.businessHours;
-        const policy = {
-          minNoticeMinutes: deps.agent.minNoticeMinutes,
-          maxAdvanceDays: deps.agent.maxAdvanceDays,
-        };
-
-        // A closed day still wants an appointment, so the search carries forward.
-        const closedNote =
-          preferredDate && !isOpenOn(hours, preferredDate)
-            ? `This business is closed on ${describeDate(preferredDate, timeZone)}. Say so, then offer the times below.`
-            : undefined;
-
-        const candidates = generateCandidateSlots({
-          hours,
-          policy,
-          service: matched,
-          timeZone,
-          now,
-          fromDate: preferredDate ?? undefined,
-          days: preferredDate && !closedNote ? 0 : DEFAULT_SEARCH_DAYS,
-          partOfDay,
-        });
-
-        if (candidates.length === 0) {
-          return {
-            slots: [],
-            note: `This business opens no ${matched.name} time${
-              preferredDate ? ` around ${describeDate(preferredDate, timeZone)}` : ""
-            }. Offer a callback, or ask the caller for another day.`,
-          };
-        }
-
-        let free = candidates;
+        let found;
         try {
-          const busy = await fetchBusyRanges(
-            token,
-            calendarId,
-            candidates[0]!.blockStart.toISOString(),
-            candidates.at(-1)!.blockEnd.toISOString(),
+          found = await parseResponse(
+            api.times.$get({
+              query: {
+                serviceId: service.id,
+                ...(preferredDate && { date: preferredDate }),
+                ...(partOfDay && { partOfDay }),
+              },
+            }),
           );
-          free = filterByBusy(candidates, busy);
         } catch (err) {
-          console.error("[agent] freeBusy lookup failed:", err);
-          return {
-            error:
-              "The calendar could not be read, so no time can be offered. Tell the caller the team will call back, then call createEscalation with their request.",
-          };
+          console.error("[agent] could not look up times:", err);
+          return { error: NO_CALENDAR };
         }
 
-        if (free.length === 0) {
-          return {
-            slots: [],
-            note: "Every time in that window is booked. Ask the caller for another day.",
-          };
+        switch (found.status) {
+          case "no-calendar":
+            return {
+              error:
+                "The calendar connection is not usable, so no time can be offered. Tell the caller the team will call back, then call createEscalation with their request.",
+            };
+          case "none-open":
+            return {
+              slots: [],
+              note: `This business opens no ${service.name} time${
+                preferredDate ? ` around ${describeDate(preferredDate)}` : ""
+              }. Offer a callback, or ask the caller for another day.`,
+            };
+          case "full":
+            return {
+              slots: [],
+              note: "Every time in that window is booked. Ask the caller for another day.",
+            };
+          case "offered":
+            return {
+              service: service.name,
+              slots: found.times.map((start) => {
+                const slotId = `slot_${call.offered.size + 1}`;
+                call.offered.set(slotId, { service, start, appointmentId: randomUUID() });
+                return { slotId, time: describeTime(start, business.timezone) };
+              }),
+              ...(found.closed && preferredDate
+                ? {
+                    note: `This business is closed on ${describeDate(preferredDate)}. Say so, then offer the times below.`,
+                  }
+                : {}),
+            };
         }
-
-        const offered = free.slice(0, MAX_SLOTS_OFFERED).map((slot) => {
-          const slotId = `slot_${deps.slots.nextId++}`;
-          deps.slots.held.set(slotId, { slot, service: matched });
-          return { slotId, time: describeSlot(slot, timeZone) };
-        });
-
-        return {
-          service: matched.name,
-          slots: offered,
-          ...(closedNote ? { note: closedNote } : {}),
-        };
       },
     }),
 
@@ -358,129 +254,56 @@ export function createAgentTools(deps: AgentDeps) {
           ),
       }),
       execute: async ({ slotId, callerName }) => {
-        const held = deps.slots.held.get(slotId);
-        if (!held) {
+        const offer = call.offered.get(slotId);
+        if (!offer) {
           return {
             error:
               "That slot id belongs to no time offered in this call. Call checkAvailability again and read the caller the times it returns.",
           };
         }
 
-        const { slot, service } = held;
-        const token = await deps.getGoogleToken();
-        const bookedName = await resolveCallerName(callerName);
-
-        const appointmentBase = {
-          agentId,
-          callerId: deps.caller?.id ?? null,
-          callerPhone: deps.callerPhone,
-          callerName: bookedName,
-          serviceId: service.id,
-          serviceName: service.name,
-          startTime: slot.start,
-          endTime: slot.end,
-        };
-
-        if (!token || !deps.calendarExternalId) {
-          await createAppointment({
-            ...appointmentBase,
-            status: "requested",
-          });
-          deps.callState.wasBooked = true;
-          return {
-            booked: false,
-            reason:
-              "The request is saved and the team will confirm it. Tell the caller the time is held pending confirmation.",
-          };
-        }
-
-        const taken = {
-          error:
-            "Another caller took that time during this call. Call checkAvailability again and read the caller the times it returns.",
-        };
-
-        // The slot was computed while the caller was deciding, so it is
-        // re-checked immediately before the write.
-        let busy;
+        let status;
         try {
-          busy = await fetchBusyRanges(
-            token,
-            deps.calendarExternalId,
-            slot.blockStart.toISOString(),
-            slot.blockEnd.toISOString(),
-          );
+          const name = await saveCallerName(callerName);
+          ({ status } = await parseResponse(
+            api.appointments.$post({
+              json: {
+                id: offer.appointmentId,
+                serviceId: offer.service.id,
+                start: offer.start,
+                callerName: name,
+              },
+            }),
+          ));
         } catch (err) {
-          console.error("[agent] freeBusy re-check failed:", err);
-          await createAppointment({ ...appointmentBase, status: "requested" });
-          deps.callState.wasBooked = true;
-          return {
-            booked: false,
-            reason:
-              "The request is saved and the team will confirm it. Tell the caller the time is held pending confirmation.",
-          };
-        }
-
-        if (filterByBusy([slot], busy).length === 0) {
-          deps.slots.held.delete(slotId);
-          return taken;
-        }
-
-        // `appointments_no_overlap` serialises two callers booking one slot at
-        // once, so the row is claimed before the calendar event is written.
-        let appointment;
-        try {
-          appointment = await createAppointment({
-            ...appointmentBase,
-            blockStart: slot.blockStart,
-            blockEnd: slot.blockEnd,
-            status: "confirmed",
-          });
-        } catch (err) {
-          if (err instanceof SlotTaken) {
-            deps.slots.held.delete(slotId);
-            return taken;
-          }
-          console.error("[agent] createAppointment failed:", err);
+          console.error("[agent] could not book:", err);
           return {
             error:
               "The booking could not be saved. Tell the caller the team will call back, then call createEscalation with their request.",
           };
         }
 
-        try {
-          const padded =
-            service.bufferBeforeMinutes > 0 || service.bufferAfterMinutes > 0
-              ? ` (appointment ${describeSlot(slot, timeZone)}; includes setup and cleanup)`
-              : "";
-
-          const eventId = await createCalendarEvent(token, deps.calendarExternalId, {
-            // The title leads with the appointment window: the event spans the
-            // padded block and Google renders it in the viewer's timezone.
-            summary: `${service.name} ${describeAppointmentWindow(slot, timeZone)} — ${
-              bookedName ?? deps.callerPhone ?? "name not given"
-            }`,
-            // The block, not the appointment: the event must reserve setup and
-            // cleanup or the next booking lands on top of them.
-            startIso: slot.blockStart.toISOString(),
-            endIso: slot.blockEnd.toISOString(),
-            timezone: timeZone,
-            description: `Booked by the AI receptionist${padded}`,
-          });
-          await attachExternalEvent(appointment.id, eventId);
-        } catch (err) {
-          console.error("[agent] createCalendarEvent failed:", err);
-          await releaseToRequested(appointment.id);
-          deps.callState.wasBooked = true;
-          return {
-            booked: false,
-            reason:
-              "The request is saved and the team will confirm it. Tell the caller the time is held pending confirmation.",
-          };
+        switch (status) {
+          case "confirmed":
+            call.wasBooked = true;
+            return {
+              booked: true,
+              time: describeTime(offer.start, business.timezone),
+            };
+          case "requested":
+            call.wasBooked = true;
+            return {
+              booked: false,
+              reason:
+                "The request is saved and the team will confirm it. Tell the caller the time is held pending confirmation.",
+            };
+          case "taken":
+          case "not-offered":
+            return {
+              error:
+                "Another caller took that time during this call. Call checkAvailability again and read the caller the times it returns.",
+            };
         }
-
-        deps.callState.wasBooked = true;
-        deps.slots.held.delete(slotId);
-        return { booked: true, time: describeSlot(slot, timeZone) };
       },
     }),
   };

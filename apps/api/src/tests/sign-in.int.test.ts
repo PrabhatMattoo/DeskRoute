@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { makeAgent } from "@receptionist/core/tests/factories.ts";
+import { makeBusiness } from "./helpers/factories.ts";
 import { OWNER, send, signUp, signUpOwner } from "./helpers/signed-in.ts";
 
 const STRANGER = { ...OWNER, email: "stranger@example.com" };
@@ -20,12 +20,12 @@ describe("signing up", () => {
 describe("someone signed in", () => {
   it("reaches the business they own, and no other", async () => {
     const { ownerId, cookie } = await signUpOwner();
-    await makeAgent({ businessName: "Somebody else's" });
+    await makeBusiness({ name: "Somebody else's" });
     expect((await send("GET", "/api/admin/settings", undefined, cookie)).status).toBe(
       404,
     );
 
-    await makeAgent({ ownerId, businessName: "Dana's Salon" });
+    await makeBusiness({ ownerId, name: "Dana's Salon" });
     const res = await send("GET", "/api/admin/settings", undefined, cookie);
     expect((await res.json()).business.name).toBe("Dana's Salon");
   });

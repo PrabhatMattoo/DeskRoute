@@ -1,6 +1,6 @@
 import type { llm } from "@livekit/agents";
 import { voice } from "@livekit/agents";
-import type { AgentDeps } from "./deps.ts";
+import type { Call } from "./call.ts";
 import { buildSystemPrompt } from "./prompt.ts";
 import { createAgentTools } from "./tools.ts";
 import { suppressSpeechOnToolTurns } from "./speech-guard.ts";
@@ -10,10 +10,10 @@ import { suppressSpeechOnToolTurns } from "./speech-guard.ts";
  * top level, and `withMockTools` keys on the constructor.
  */
 export class ReceptionistAgent extends voice.Agent {
-  constructor(deps: AgentDeps) {
+  constructor(call: Call) {
     super({
-      instructions: buildSystemPrompt(deps),
-      tools: createAgentTools(deps),
+      instructions: buildSystemPrompt(call),
+      tools: createAgentTools(call),
     });
   }
 

@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
-import type { EscalationStatus } from '@receptionist/shared'
+import type { EscalationStatus } from './api-types'
 import { authClient } from './auth-client'
 import { client } from './client'
 import type { Period } from './types'

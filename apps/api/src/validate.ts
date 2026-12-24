@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import type { ZodType } from "zod";
 import type { $ZodIssue } from "zod/v4/core";
-import { ApiError, type FieldLocation } from "@receptionist/core/api-error.ts";
+import { ApiError, type FieldLocation } from "./api-error.ts";
 
 function refuse(issues: $ZodIssue[], locate: (path: string) => FieldLocation): never {
   const errors = issues.map((issue) => ({
