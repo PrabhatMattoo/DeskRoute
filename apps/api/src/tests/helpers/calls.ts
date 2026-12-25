@@ -25,6 +25,7 @@ export const CALLER = "+14155550123";
 /** A business with a number, one service and a calendar, open 9 to 5 on weekdays in New York. */
 export async function makeOpenBusiness(
   overrides: Parameters<typeof makeBusiness>[0] = {},
+  phone: Parameters<typeof makePhoneNumber>[1] = {},
 ) {
   const ownerId = overrides.ownerId ?? (await makeOwner()).id;
   const account = await makeGoogleAccount(ownerId, {
@@ -41,7 +42,7 @@ export async function makeOpenBusiness(
     durationMinutes: 60,
     bufferAfterMinutes: 15,
   });
-  const { e164 } = await makePhoneNumber(business.id);
+  const { e164 } = await makePhoneNumber(business.id, phone);
   return { business, service, number: e164 };
 }
 

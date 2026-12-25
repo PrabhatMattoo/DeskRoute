@@ -7,10 +7,7 @@ import { log } from "../../log.ts";
 import { recordingEnabled, startCallRecording } from "../../providers/storage.ts";
 import { addDays, zonedWallClockToUtc } from "../../domain/scheduling.ts";
 import { getCallersAppointment, listUpcoming } from "../../repositories/appointments.ts";
-import {
-  getBusinessById,
-  getBusinessByPhoneNumber,
-} from "../../repositories/businesses.ts";
+import { getBusinessById } from "../../repositories/businesses.ts";
 import { setCallerName, upsertCaller } from "../../repositories/callers.ts";
 import {
   createCall,
@@ -18,6 +15,7 @@ import {
   saveCallSummary,
   setRecordingKey,
 } from "../../repositories/calls.ts";
+import { takeCallOn } from "../../repositories/phone-numbers.ts";
 import { createQuestion, listAnswersForPrompt } from "../../repositories/questions.ts";
 import { getService, listServices } from "../../repositories/services.ts";
 import {
@@ -56,14 +54,24 @@ async function serviceOf(c: Context<CallEnv>, serviceId: string) {
   return service;
 }
 
+/** A forwarded call can show the business's own number, which would make every caller the same person. */
+async function answerFor(dialledNumber: string, callerPhone: string | null) {
+  const line = await takeCallOn(dialledNumber);
+  if (!line) return { business: null, callerPhone: null };
+  const isOwnNumber = callerPhone === line.e164 || callerPhone === line.forwardedFrom;
+  return {
+    business: await getBusinessById(line.businessId),
+    callerPhone: isOwnNumber ? null : callerPhone,
+  };
+}
+
 /** Everything the agent needs to answer, in one request, since the caller waits for it. */
 export const openCall = new Hono().post("/", body(callOpenSchema), async (c) => {
   const input = c.req.valid("json");
   const isTest = "testBusinessId" in input;
-  const callerPhone = isTest ? null : input.callerPhone;
-  const business = isTest
-    ? await getBusinessById(input.testBusinessId)
-    : await getBusinessByPhoneNumber(input.dialledNumber);
+  const { business, callerPhone } = isTest
+    ? { business: await getBusinessById(input.testBusinessId), callerPhone: null }
+    : await answerFor(input.dialledNumber, input.callerPhone);
   if (!business) throw new ApiError(404, "No business answers that number.");
 
   const recorded = recordingEnabled(business);

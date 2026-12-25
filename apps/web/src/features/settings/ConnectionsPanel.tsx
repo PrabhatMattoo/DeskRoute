@@ -28,6 +28,7 @@ import { calendarQuery, keys, signInOptionsQuery } from '@/lib/queries'
 import { formatPhone } from '@/lib/formatters'
 import type { AppSettings, BookableCalendar } from '@/lib/api-types'
 import { cn } from '@/lib/utils'
+import { PhoneNumberDrawer } from './PhoneNumberDrawer'
 import { Section, SubRow, MEASURE } from './SettingsList'
 
 /** Where Google sends the owner back to, with the drawer open to pick a calendar. */
@@ -40,13 +41,13 @@ function ConnectionRow({
   icon: Icon,
   title,
   description,
-  connected,
+  status,
   action,
 }: {
   icon: typeof Phone
   title: string
   description: string
-  connected: boolean
+  status: 'Connected' | 'Setup pending' | null
   action?: React.ReactNode
 }) {
   return (
@@ -61,7 +62,17 @@ function ConnectionRow({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3.5">
-        {connected && <span className="font-medium text-foreground">Connected</span>}
+        {status && (
+          <span
+            className={
+              status === 'Connected'
+                ? 'font-medium text-foreground'
+                : 'text-muted-foreground'
+            }
+          >
+            {status}
+          </span>
+        )}
         {action}
       </div>
     </li>
@@ -72,6 +83,7 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
   const qc = useQueryClient()
   const [params] = useSearchParams()
   const [calendarOpen, setCalendarOpen] = useState(params.get('open') === 'calendar')
+  const [phoneOpen, setPhoneOpen] = useState(false)
   const [choice, setChoice] = useState<string | null>(null)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
 
@@ -129,24 +141,27 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
 
   return (
     <div>
-      <Section title="Connections" lede="What your agent is connected to.">
+      <Section title="Connections">
         <ConnectionRow
           icon={Phone}
           title="Phone number"
-          description={phone ? formatPhone(phone) : 'No number is connected yet.'}
-          connected={!!phone}
+          description={phone ? formatPhone(phone.number) : 'Take calls from customers'}
+          status={phone && (phone.lastCallAt ? 'Connected' : 'Setup pending')}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setPhoneOpen(true)}>
+              {phone ? 'Manage' : 'Connect'}
+            </Button>
+          }
         />
         <ConnectionRow
           icon={Calendar}
           title="Google Calendar"
           description={
             broken
-              ? "Your agent can't reach this calendar any more, so it can't book."
-              : calendarChosen
-                ? 'Where your agent checks free time and writes appointments.'
-                : 'Connect one so your agent can check times and book.'
+              ? 'Reconnect to keep taking bookings'
+              : (connected?.name ?? 'Check availability and book appointments')
           }
-          connected={!!connected}
+          status={connected && 'Connected'}
           action={
             <Button variant="outline" size="sm" onClick={() => setCalendarOpen(true)}>
               {calendarChosen && !broken ? 'Manage' : 'Connect'}
@@ -154,6 +169,12 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
           }
         />
       </Section>
+
+      <PhoneNumberDrawer
+        settings={settings}
+        open={phoneOpen}
+        onOpenChange={setPhoneOpen}
+      />
 
       <Sheet open={calendarOpen} onOpenChange={setCalendarOpen}>
         <SheetContent>

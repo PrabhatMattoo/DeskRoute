@@ -1,3 +1,4 @@
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { z } from "zod";
 import { callOutcomeEnum } from "./db/schema.ts";
 import {
@@ -56,6 +57,23 @@ const answerText = longText.trim().min(1, "Write an answer first.");
 export const questionResolveSchema = z.object({ answer: answerText.nullable() });
 
 export const answerEditSchema = z.object({ answer: answerText });
+
+const writtenPhoneNumber = shortText.transform((written, ctx) => {
+  const parsed = parsePhoneNumberFromString(written);
+  if (parsed?.isValid()) return parsed.number;
+  ctx.addIssue({
+    code: "custom",
+    message: "Write the whole number with its country code, such as +1 503 555 0142.",
+  });
+  return z.NEVER;
+});
+
+export const phoneNumberSchema = z
+  .object({ number: writtenPhoneNumber, forwardedFrom: writtenPhoneNumber.nullable() })
+  .refine(({ number, forwardedFrom }) => number !== forwardedFrom, {
+    path: ["forwardedFrom"],
+    message: "That's the number your agent answers. Give the one customers call today.",
+  });
 
 export const calendarSelectSchema = z.object({
   accountId: z.uuid(),

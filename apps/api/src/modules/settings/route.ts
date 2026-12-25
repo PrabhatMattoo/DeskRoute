@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { disclosureFor } from "../../domain/disclosure.ts";
 import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
-import { updateBusiness, listPhoneNumbers } from "../../repositories/businesses.ts";
+import { sipAddress } from "../../providers/phone-line.ts";
+import { updateBusiness } from "../../repositories/businesses.ts";
+import { getPhoneNumber } from "../../repositories/phone-numbers.ts";
 import { listServices } from "../../repositories/services.ts";
 import { updateSettingsSchema } from "../../schemas.ts";
 import type { BusinessEnv } from "../../types.ts";
@@ -10,9 +12,9 @@ import { body } from "../../validate.ts";
 export const settings = new Hono<BusinessEnv>()
   .get("/", async (c) => {
     const business = c.get("business");
-    const [services, numbers] = await Promise.all([
+    const [services, line] = await Promise.all([
       listServices(business.id),
-      listPhoneNumbers(business.id),
+      getPhoneNumber(business.id),
     ]);
 
     return c.json({
@@ -29,7 +31,11 @@ export const settings = new Hono<BusinessEnv>()
         },
         recordCalls: business.recordCalls,
         storageConfigured,
-        phoneNumber: numbers[0]?.e164 ?? null,
+        phoneNumber: line && {
+          number: line.e164,
+          forwardedFrom: line.forwardedFrom,
+          lastCallAt: line.lastCallAt,
+        },
         calendarChosen: business.calendarAccountId !== null,
       },
       agent: {
@@ -38,6 +44,7 @@ export const settings = new Hono<BusinessEnv>()
         farewell: business.agentFarewell,
         fallback: business.agentFallback,
       },
+      sipAddress,
       /** What callers hear before the greeting today. */
       disclosure: disclosureFor(recordingEnabled(business)).text,
       setup: {

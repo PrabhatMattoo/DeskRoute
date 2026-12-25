@@ -35,9 +35,6 @@ export type CallOutcome = (typeof callOutcomeEnum.enumValues)[number];
 /** A line of the conversation. It carries no timing, since the chat's does not line up with the recording. */
 export type TranscriptEntry = { role: "user" | "assistant"; text: string };
 
-/** Who sold the number. `manual` is one the operator wired up themselves. */
-export type PhoneNumberProvider = "livekit" | "twilio" | "telnyx" | "manual";
-
 /** A shop, and everything shaping how its agent answers. */
 export const businesses = pgTable("businesses", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -90,10 +87,10 @@ export const phoneNumbers = pgTable(
       .references(() => businesses.id, { onDelete: "cascade" }),
     /** Globally unique: a number reaches exactly one business. */
     e164: text("e164").notNull().unique(),
-    provider: text("provider").$type<PhoneNumberProvider>().notNull().default("livekit"),
-    /** The number's id at the provider, for reconfiguring or releasing it. */
-    providerSid: text("provider_sid"),
-    label: text("label").notNull().default(""),
+    /** The number customers already had, whose calls are forwarded to this one. */
+    forwardedFrom: text("forwarded_from"),
+    /** Null until a call has proved that the number is connected. */
+    lastCallAt: timestamp("last_call_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("phone_numbers_business_idx").on(table.businessId)],

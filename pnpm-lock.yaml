@@ -236,6 +236,9 @@ importers:
       hono:
         specifier: 4.13.28
         version: 4.13.28
+      libphonenumber-js:
+        specifier: 1.13.19
+        version: 1.13.19
       livekit-server-sdk:
         specifier: 2.21.0
         version: 2.21.0

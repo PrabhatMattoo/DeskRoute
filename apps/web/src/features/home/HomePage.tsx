@@ -80,12 +80,12 @@ export function HomePage() {
         description={
           <>
             {s.business.industry}
-            {s.business.phoneNumber && (
+            {s.business.phoneNumber?.lastCallAt && (
               <>
                 {' · '}
                 {s.agent.name || 'Your agent'} is answering{' '}
                 <span className="text-secondary-foreground tabular-nums">
-                  {formatPhone(s.business.phoneNumber)}
+                  {formatPhone(s.business.phoneNumber.number)}
                 </span>
               </>
             )}

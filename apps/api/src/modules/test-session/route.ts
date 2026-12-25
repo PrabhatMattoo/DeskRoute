@@ -3,6 +3,7 @@ import { AccessToken } from "livekit-server-sdk";
 import { RoomConfiguration, RoomAgentDispatch } from "@livekit/protocol";
 import type { BusinessEnv } from "../../types.ts";
 import { env } from "../../env.ts";
+import { AGENT_NAME } from "../../providers/phone-line.ts";
 
 /** A room to talk to the agent in from the browser, and a token that says which business it answers for. */
 export const testSession = new Hono<BusinessEnv>().post("/", async (c) => {
@@ -18,7 +19,7 @@ export const testSession = new Hono<BusinessEnv>().post("/", async (c) => {
 
   at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true });
   at.roomConfig = new RoomConfiguration({
-    agents: [new RoomAgentDispatch({ agentName: "receptionist" })],
+    agents: [new RoomAgentDispatch({ agentName: AGENT_NAME })],
   });
 
   return c.json({ serverUrl: env.LIVEKIT_URL, token: await at.toJwt(), roomName });

@@ -26,6 +26,7 @@
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.28",
+    "libphonenumber-js": "1.13.19",
     "livekit-server-sdk": "2.21.0",
     "pg": "8.23.1",
     "pg-boss": "12.43.0",

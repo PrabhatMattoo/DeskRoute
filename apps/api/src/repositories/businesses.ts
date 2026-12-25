@@ -1,7 +1,7 @@
 import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import type { BusinessHours } from "../domain/schemas.ts";
 import { db } from "../db/client.ts";
-import { appointments, businesses, phoneNumbers } from "../db/schema.ts";
+import { appointments, businesses } from "../db/schema.ts";
 import { queueAppointmentWrite, type CalendarChoice } from "../queue.ts";
 
 export type BusinessRow = typeof businesses.$inferSelect;
@@ -48,25 +48,6 @@ export async function getBusinessById(id: string): Promise<Business | null> {
     .where(eq(businesses.id, id))
     .limit(1);
   return rows[0] ?? null;
-}
-
-/** The call path: the dialled number decides whose configuration answers. */
-export async function getBusinessByPhoneNumber(e164: string): Promise<Business | null> {
-  const rows = await db
-    .select(businessFields)
-    .from(businesses)
-    .innerJoin(phoneNumbers, eq(phoneNumbers.businessId, businesses.id))
-    .where(eq(phoneNumbers.e164, e164))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-export async function listPhoneNumbers(businessId: string) {
-  return db
-    .select()
-    .from(phoneNumbers)
-    .where(eq(phoneNumbers.businessId, businessId))
-    .orderBy(phoneNumbers.createdAt);
 }
 
 export async function createBusiness(input: {

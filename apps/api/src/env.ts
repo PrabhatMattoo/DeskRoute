@@ -26,6 +26,11 @@ const envSchema = z
     LIVEKIT_URL: z.string().min(1),
     LIVEKIT_API_KEY: z.string().min(1),
     LIVEKIT_API_SECRET: z.string().min(1),
+    /** Where phone providers send calls. LiveKit gives no way to look it up. */
+    LIVEKIT_SIP_URI: z
+      .string()
+      .regex(/^sip:[^;\s]+$/, "Write it as sip:<project>.sip.livekit.cloud")
+      .optional(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     S3_ENDPOINT: z.url().optional(),

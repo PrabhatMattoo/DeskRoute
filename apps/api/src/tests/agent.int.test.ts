@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { db } from "../db/client.ts";
-import { callers, calls, questions } from "../db/schema.ts";
+import { callers, calls, phoneNumbers, questions } from "../db/schema.ts";
 import { makeAppointment, makeService } from "./helpers/factories.ts";
 import {
   AGENT_API_KEY,
@@ -43,13 +43,19 @@ describe("opening a call", () => {
     expect((await rowOf(callId))?.disclosureVersion).toBe("2026-08-norec-v1");
   });
 
-  it("keeps no caller for a withheld number", async () => {
-    const { number } = await makeOpenBusiness();
+  /** Some carriers show the number that forwards the call, which every forwarded caller would share. */
+  it("keeps no caller for a withheld number, or one that is the business's own", async () => {
+    const { number } = await makeOpenBusiness({}, { forwardedFrom: CALLER });
 
-    const { callId } = await openCall(number, null);
+    for (const shown of [null, number, CALLER]) {
+      const { callId } = await openCall(number, shown);
+      expect(await rowOf(callId)).toMatchObject({ callerId: null, callerPhone: null });
+    }
 
     expect(await db.select().from(callers)).toEqual([]);
-    expect(await rowOf(callId)).toMatchObject({ callerId: null, callerPhone: null });
+    expect(await db.select().from(phoneNumbers)).toMatchObject([
+      { lastCallAt: expect.any(Date) },
+    ]);
   });
 
   it("keeps the owner's own test, and leaves it out of the figures", async () => {

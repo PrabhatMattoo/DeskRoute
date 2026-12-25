@@ -8,7 +8,7 @@ DeskRoute answers your business's phone. It tells callers your prices and openin
 
 ## What it does
 
-- **Answers calls** and holds a real conversation. For now you talk to it in your browser, since connecting a phone number isn't ready yet.
+- **Answers real phone calls** on a number from any provider with SIP trunks, such as Twilio or Telnyx, or in your browser when you want to try it.
 - **Books, moves and cancels appointments** from your opening hours, each service's length and what is already in your calendar. The database itself refuses two bookings for the same time.
 - **Follows your calendar.** Move or delete a booking in Google Calendar and DeskRoute does the same within a minute.
 - **Asks you when it doesn't know.** Answer a question once in the dashboard, and the agent can answer it on every later call.
@@ -17,7 +17,7 @@ DeskRoute answers your business's phone. It tells callers your prices and openin
 
 ## How a call works
 
-A caller connects through LiveKit, which passes the call to the agent. The agent asks the API which business the call is for, and gets back that business's services, hours and answers, so it can reply to most questions straight away.
+A customer dials your number and LiveKit passes the call to the agent. The agent asks the API whose number it is, and gets back that business's services, hours and answers, so it can reply to most questions straight away.
 
 When the caller wants to book, the API works out which times are really free and the agent offers up to three. It takes a name, checks the time again, and writes the appointment into the calendar. After the call, the transcript and a summary appear in the dashboard.
 
@@ -50,6 +50,8 @@ Each `.env` file says what every setting is for. The LiveKit settings and `AGENT
 ### 2. Set up LiveKit
 
 Copy the project's URL, API key and secret into both `.env` files.
+
+To answer phone calls, copy the **SIP URI** from the project's settings into `LIVEKIT_SIP_URI` in `apps/api/.env` as well. Once DeskRoute is running, add your number under **Settings → Connections**, and give your phone provider the SIP address it shows.
 
 ### 3. Set up Google
 
