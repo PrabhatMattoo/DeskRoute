@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { disclosureFor } from "../../domain/disclosure.ts";
 import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
 import { updateBusiness, listPhoneNumbers } from "../../repositories/businesses.ts";
-import { ANSWERS_LIMIT, getAnswersLength } from "../../repositories/questions.ts";
 import { listServices } from "../../repositories/services.ts";
 import { updateSettingsSchema } from "../../schemas.ts";
 import type { BusinessEnv } from "../../types.ts";
@@ -11,10 +10,9 @@ import { body } from "../../validate.ts";
 export const settings = new Hono<BusinessEnv>()
   .get("/", async (c) => {
     const business = c.get("business");
-    const [services, numbers, answersLength] = await Promise.all([
+    const [services, numbers] = await Promise.all([
       listServices(business.id),
       listPhoneNumbers(business.id),
-      getAnswersLength(business.id),
     ]);
 
     return c.json({
@@ -42,8 +40,6 @@ export const settings = new Hono<BusinessEnv>()
       },
       /** What callers hear before the greeting today. */
       disclosure: disclosureFor(recordingEnabled(business)).text,
-      /** In characters. The agent reads every answer at the start of every call. */
-      answers: { used: answersLength, limit: ANSWERS_LIMIT },
       setup: {
         checklistDismissed: business.checklistDismissed,
         hoursSeen: business.hoursSeen,

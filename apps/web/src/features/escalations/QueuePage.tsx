@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
-import type { QuestionItem } from '@/lib/api-types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,13 +13,11 @@ import { client } from '@/lib/client'
 import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatDateTime } from '@/lib/formatters'
+import { useRefreshQuestions } from './useRefreshQuestions'
 
-/**
- * One question at a time, with a way through the ones still waiting. An answered
- * question reached by id reads back its answer instead of offering the form.
- */
+/** One question at a time, with a way through the ones still waiting. */
 export function QueuePage() {
-  const qc = useQueryClient()
+  const refresh = useRefreshQuestions()
   const zone = useAgentZone()
   const [params, setParams] = useSearchParams()
   const [answer, setAnswer] = useState('')
@@ -29,20 +26,15 @@ export function QueuePage() {
     queryKey: keys.questions('waiting'),
     queryFn: () => fetchers.questions('waiting'),
   })
-  const answered = useQuery({
-    queryKey: keys.questions('answered'),
-    queryFn: () => fetchers.questions('answered'),
-  })
 
   const queue = waiting.data ?? []
   const requestedId = params.get('id')
-
-  const fromQueue = requestedId ? queue.findIndex((e) => e.id === requestedId) : 0
-  const index = fromQueue >= 0 ? fromQueue : 0
-  const current: QuestionItem | undefined =
-    (requestedId && answered.data?.find((e) => e.id === requestedId)) || queue[index]
-
-  const isAnswered = !!current?.answer
+  // An id that is no longer waiting, as an old link holds, opens the first one that is.
+  const index = Math.max(
+    queue.findIndex((e) => e.id === requestedId),
+    0,
+  )
+  const current = queue[index]
 
   useEffect(() => setAnswer(''), [current?.id])
 
@@ -63,9 +55,6 @@ export function QueuePage() {
         }),
       ),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.questionsAll })
-      void qc.invalidateQueries({ queryKey: keys.metricsAll })
-      void qc.invalidateQueries({ queryKey: keys.settings })
       setAnswer('')
       const next = queue[index + 1]
       const p = new URLSearchParams(params)
@@ -74,9 +63,11 @@ export function QueuePage() {
       setParams(p, { replace: true })
       toast.success('Answered. The next caller who asks gets it.')
     },
+    // A refusal too, since it can mean another tab has answered the question.
+    onSettled: refresh,
   })
 
-  if (waiting.isLoading || answered.isLoading) {
+  if (waiting.isLoading) {
     return (
       <PageContainer>
         <Skeleton className="h-5 w-40" />
@@ -96,10 +87,10 @@ export function QueuePage() {
           action={
             <Button
               variant="outline"
-              render={<Link to="/escalations" />}
+              render={<Link to="/escalations?tab=answered" />}
               nativeButton={false}
             >
-              See every question
+              See your answers
             </Button>
           }
         />
@@ -112,20 +103,18 @@ export function QueuePage() {
       <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3.5">
         <div className="flex items-baseline gap-3">
           <h1 className="text-base font-semibold tracking-tight text-foreground">
-            {isAnswered ? 'Answered' : 'Answer the queue'}
+            Answer the queue
           </h1>
-          {!isAnswered && queue.length > 0 && (
-            <span className="text-muted-foreground tabular-nums">
-              {index + 1} of {queue.length}
-            </span>
-          )}
+          <span className="text-muted-foreground tabular-nums">
+            {index + 1} of {queue.length}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="icon"
             aria-label="Previous question"
-            disabled={isAnswered || index === 0}
+            disabled={index === 0}
             onClick={() => goTo(index - 1)}
           >
             <ChevronLeft />
@@ -134,13 +123,13 @@ export function QueuePage() {
             variant="outline"
             size="icon"
             aria-label="Next question"
-            disabled={isAnswered || index >= queue.length - 1}
+            disabled={index >= queue.length - 1}
             onClick={() => goTo(index + 1)}
           >
             <ChevronRight />
           </Button>
           <Link to="/escalations" className="ml-1 text-primary hover:underline">
-            All questions
+            All waiting
           </Link>
         </div>
       </div>
@@ -167,45 +156,36 @@ export function QueuePage() {
           {current.question}
         </h2>
 
-        {isAnswered ? (
-          <div className="mt-7">
-            <h3 className="font-medium text-foreground">Your answer</h3>
-            <p className="mt-2 leading-relaxed whitespace-pre-wrap text-secondary-foreground">
-              {current.answer}
-            </p>
+        <div className="mt-7">
+          <label htmlFor="answer" className="block font-medium text-foreground">
+            Your answer
+          </label>
+          <p className="mt-0.5 mb-2 text-muted-foreground">
+            Your agent says this to the next caller who asks.
+          </p>
+          <Textarea
+            id="answer"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="Write the answer the way you would say it aloud."
+            className="min-h-28 resize-none"
+          />
+          <div className="mt-3.5 flex items-center gap-3">
+            <Button
+              onClick={() => resolve.mutate(answer)}
+              disabled={!answer.trim() || resolve.isPending}
+            >
+              {resolve.isPending ? 'Saving' : 'Save and next'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => goTo(index + 1)}
+              disabled={index >= queue.length - 1}
+            >
+              Skip
+            </Button>
           </div>
-        ) : (
-          <div className="mt-7">
-            <label htmlFor="answer" className="block font-medium text-foreground">
-              Your answer
-            </label>
-            <p className="mt-0.5 mb-2 text-muted-foreground">
-              Your agent says this to the next caller who asks.
-            </p>
-            <Textarea
-              id="answer"
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Write the answer the way you would say it aloud."
-              className="min-h-28 resize-none"
-            />
-            <div className="mt-3.5 flex items-center gap-3">
-              <Button
-                onClick={() => resolve.mutate(answer)}
-                disabled={!answer.trim() || resolve.isPending}
-              >
-                {resolve.isPending ? 'Saving' : 'Save and next'}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => goTo(index + 1)}
-                disabled={index >= queue.length - 1}
-              >
-                Skip
-              </Button>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   )

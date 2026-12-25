@@ -10,18 +10,23 @@ async function setUp() {
   const business = await makeBusiness({ ownerId });
   const resolve = (id: string, answer: string | null) =>
     send("POST", `/api/admin/questions/${id}/resolve`, { answer }, cookie);
+  const edit = (id: string, answer: string) =>
+    send("PATCH", `/api/admin/questions/${id}`, { answer }, cookie);
   const waiting = async () =>
     (await send("GET", "/api/admin/questions?status=waiting", undefined, cookie)).json();
-  return { business, cookie, resolve, waiting };
+  return { business, cookie, resolve, edit, waiting };
 }
 
 describe("a question", () => {
   it("teaches the agent once it is answered, until the answer is deleted", async () => {
-    const { business, cookie, resolve, waiting } = await setUp();
+    const { business, cookie, resolve, edit, waiting } = await setUp();
     const { id } = await makeQuestion(business.id, { question: "Gift cards?" });
     expect(await waiting()).toMatchObject([{ id }]);
+    expect((await edit(id, "Yes.")).status).toBe(404);
 
     await resolve(id, "Yes.");
+    // A page left open must not write over what is already answered.
+    expect((await resolve(id, "No.")).status).toBe(404);
     expect(await waiting()).toEqual([]);
     expect(await listAnswersForPrompt(business.id)).toEqual([
       { question: "Gift cards?", answer: "Yes." },
@@ -41,26 +46,57 @@ describe("a question", () => {
     expect(await listAnswersForPrompt(business.id)).toEqual([]);
   });
 
-  /** Past the limit every reply on every call would slow down, and nothing would say why. */
-  it("is not taught once the answers together are too long, and stays waiting", async () => {
-    const { business, resolve, waiting } = await setUp();
-    await makeQuestion(business.id, {
-      answer: "x".repeat(15_990),
-      resolvedAt: new Date(),
+  /** The start of the prompt is cached, so an answer that moved would cost every later call. */
+  it("keeps its place in the prompt when its answer is edited", async () => {
+    const { business, edit } = await setUp();
+    const { id } = await makeQuestion(business.id, {
+      question: "Is there parking?",
+      answer: "No.",
+      resolvedAt: new Date("2026-01-01"),
     });
-    const { id } = await makeQuestion(business.id);
+    await makeQuestion(business.id, {
+      question: "Gift cards?",
+      answer: "Yes.",
+      resolvedAt: new Date("2026-01-02"),
+    });
 
-    expect((await resolve(id, "Yes, behind the shop.")).status).toBe(409);
-    expect(await waiting()).toMatchObject([{ id }]);
+    expect((await edit(id, "Behind the shop.")).status).toBe(204);
+
+    expect(await listAnswersForPrompt(business.id)).toEqual([
+      { question: "Is there parking?", answer: "Behind the shop." },
+      { question: "Gift cards?", answer: "Yes." },
+    ]);
+  });
+
+  /** Past the limit every reply on every call would slow down, and nothing would say why. */
+  it("changes nothing when the answers together would be too long", async () => {
+    const { business, resolve, edit } = await setUp();
+    const resolvedAt = new Date();
+    await makeQuestion(business.id, { answer: "x".repeat(15_900), resolvedAt });
+    const answered = await makeQuestion(business.id, { answer: "Yes.", resolvedAt });
+    const unanswered = await makeQuestion(business.id);
+    const before = await db.select().from(questions);
+    const tooLong = "x".repeat(100);
+
+    expect((await resolve(unanswered.id, tooLong)).status).toBe(409);
+    expect((await edit(answered.id, tooLong)).status).toBe(409);
+
+    expect(await db.select().from(questions)).toEqual(before);
   });
 
   it("cannot be reached by another business", async () => {
-    const { cookie, resolve } = await setUp();
-    const theirs = await makeQuestion((await makeBusiness()).id);
+    const { cookie, resolve, edit } = await setUp();
+    const other = await makeBusiness();
+    const theirWaiting = await makeQuestion(other.id);
+    const theirAnswered = await makeQuestion(other.id, {
+      answer: "Yes.",
+      resolvedAt: new Date(),
+    });
 
-    expect((await resolve(theirs.id, "Yes.")).status).toBe(404);
-    await send("DELETE", `/api/admin/questions/${theirs.id}`, undefined, cookie);
+    expect((await resolve(theirWaiting.id, "No.")).status).toBe(404);
+    expect((await edit(theirAnswered.id, "No.")).status).toBe(404);
+    await send("DELETE", `/api/admin/questions/${theirAnswered.id}`, undefined, cookie);
 
-    expect(await db.select().from(questions)).toMatchObject([{ resolvedAt: null }]);
+    expect(await db.select().from(questions)).toEqual([theirWaiting, theirAnswered]);
   });
 });

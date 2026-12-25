@@ -36,8 +36,8 @@ function track<T>(columns: Column<T>[]): string {
 }
 
 /**
- * One list for calls, questions and knowledge, which are the same object at
- * different densities. A group row supplies what the columns leave out.
+ * One list for calls and questions, which are the same object at different
+ * densities. A group row supplies what the columns leave out.
  */
 export function DataList<T>({
   columns,

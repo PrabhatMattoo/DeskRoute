@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { NumberField } from '@/components/ui/number-field'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Switch } from '@/components/ui/switch'
+import { RecordDrawer } from '@/components/ui/record-drawer'
+import { useRecordDraft } from '@/hooks/useRecordDraft'
 import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import { formatDate, UNIT } from '@/lib/formatters'
@@ -20,8 +22,6 @@ import type {
   Weekday,
 } from '@/lib/api-types'
 import { Section, Row, SubRow } from './SettingsList'
-import { RecordDrawer } from './RecordDrawer'
-import { useRecordDraft } from './useRecordDraft'
 import { useServerSeed } from './useServerSeed'
 import { SaveBar } from './SaveBar'
 

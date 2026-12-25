@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { ApiError } from "../api-error.ts";
-import { db } from "../db/client.ts";
+import { db, type Transaction } from "../db/client.ts";
 import { callers, questions } from "../db/schema.ts";
 
 /** About 4,000 tokens. Every answer goes into the prompt of every call, so together they have a limit. */
-export const ANSWERS_LIMIT = 16_000;
+const ANSWERS_LIMIT = 16_000;
 
 const isAnswered = (businessId: string) =>
   and(eq(questions.businessId, businessId), isNotNull(questions.answer));
@@ -63,15 +63,37 @@ export async function listAnswersForPrompt(businessId: string) {
   return rows.map(({ question, answer }) => ({ question, answer: answer ?? "" }));
 }
 
-export async function getAnswersLength(businessId: string): Promise<number> {
-  const [row] = await db
+/** Called after the write and in its transaction, so a refusal takes the write back. */
+async function refuseOverLimit(tx: Transaction, businessId: string): Promise<void> {
+  const [total] = await tx
     .select({ length: answersLength })
     .from(questions)
     .where(isAnswered(businessId));
-  return row!.length;
+  if (total!.length <= ANSWERS_LIMIT) return;
+  throw new ApiError(
+    409,
+    "There isn't enough space for this answer. Shorten it, or delete one you no longer need.",
+  );
 }
 
-/** Without an answer it was dealt with once, and the agent learns nothing. False when the question is gone. */
+/** `resolvedAt` stays, so the answer keeps its place in the prompt. False when there is no such answer. */
+export async function editAnswer(
+  businessId: string,
+  id: string,
+  answer: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const edited = await tx
+      .update(questions)
+      .set({ answer, updatedAt: new Date() })
+      .where(and(isAnswered(businessId), eq(questions.id, id)))
+      .returning({ id: questions.id });
+    await refuseOverLimit(tx, businessId);
+    return edited.length > 0;
+  });
+}
+
+/** Without an answer it was dealt with once, and the agent learns nothing. False when it no longer waits. */
 export async function resolveQuestion(
   businessId: string,
   id: string,
@@ -82,19 +104,9 @@ export async function resolveQuestion(
     const resolved = await tx
       .update(questions)
       .set({ answer, resolvedAt: now, updatedAt: now })
-      .where(oneOf(businessId, id))
+      .where(and(oneOf(businessId, id), isNull(questions.resolvedAt)))
       .returning({ id: questions.id });
-
-    const [total] = await tx
-      .select({ length: answersLength })
-      .from(questions)
-      .where(isAnswered(businessId));
-    if (answer && total!.length > ANSWERS_LIMIT) {
-      throw new ApiError(
-        409,
-        "Your answers are at their limit. Shorten this one, or delete one you no longer need.",
-      );
-    }
+    if (answer) await refuseOverLimit(tx, businessId);
     return resolved.length > 0;
   });
 }

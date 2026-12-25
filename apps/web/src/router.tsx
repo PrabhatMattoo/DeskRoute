@@ -89,14 +89,6 @@ export const router = createBrowserRouter([
                     },
                   },
                   {
-                    path: '/knowledge',
-                    lazy: {
-                      Component: async () =>
-                        (await import('@/features/knowledge/KnowledgePage'))
-                          .KnowledgePage,
-                    },
-                  },
-                  {
                     path: '/settings',
                     lazy: {
                       Component: async () =>

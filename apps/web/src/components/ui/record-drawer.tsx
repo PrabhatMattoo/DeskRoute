@@ -51,15 +51,13 @@ export function RecordDrawer({
 
         <div className="flex-1 overflow-y-auto">{children}</div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
-          {onRemove ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          {onRemove && (
             <Button variant="destructive" onClick={onRemove}>
               {removeLabel}
             </Button>
-          ) : (
-            <span />
           )}
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

@@ -13,6 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { RecordDrawer } from '@/components/ui/record-drawer'
+import { useRecordDraft } from '@/hooks/useRecordDraft'
 import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import { formatMinutes, UNIT } from '@/lib/formatters'
@@ -22,8 +24,6 @@ import { Section, Row, SubRow } from './SettingsList'
 import { NumberField } from '@/components/ui/number-field'
 import { ExtraTime } from './ExtraTime'
 import { IndustryField } from './IndustryField'
-import { RecordDrawer } from './RecordDrawer'
-import { useRecordDraft } from './useRecordDraft'
 import { useServerSeed } from './useServerSeed'
 import { SaveBar } from './SaveBar'
 

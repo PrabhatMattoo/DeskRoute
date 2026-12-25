@@ -50,10 +50,12 @@ export const onboardingCreateSchema = z.object({
   agentProfile: agentProfileSchema,
 });
 
+const answerText = longText.trim().min(1, "Write an answer first.");
+
 /** Null settles a question the owner dealt with in person, which the agent never learns. */
-export const questionResolveSchema = z.object({
-  answer: longText.trim().min(1, "Write an answer first.").nullable(),
-});
+export const questionResolveSchema = z.object({ answer: answerText.nullable() });
+
+export const answerEditSchema = z.object({ answer: answerText });
 
 export const calendarSelectSchema = z.object({
   accountId: z.uuid(),

@@ -114,7 +114,7 @@ ${booking}
 
 ## Opening hours
 ${buildHoursBlock(business.hours, now)}
-${answers.length > 0 ? `\n## Answers from the owner\n${answers.map(({ question, answer }) => `Q: ${question}\nA: ${answer}`).join("\n\n")}\n` : ""}
+${answers.length > 0 ? `\n## Common questions\n${answers.map(({ question, answer }) => `Q: ${question}\nA: ${answer}`).join("\n\n")}\n` : ""}
 ## Caller
 ${describeCaller(caller)}
 
