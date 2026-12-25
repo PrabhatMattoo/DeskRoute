@@ -39,6 +39,26 @@ describe("a request to the API", () => {
     expect(await openWith(refused)).toEqual({ outcome: "failed", sent: 4 });
   });
 
+  /** The transcript exists nowhere else, so giving up as early as during a call loses it. */
+  it("keeps being sent for minutes once the call is over", async () => {
+    let away = false;
+    const send = vi.fn(async () =>
+      away ? refused() : Response.json({ pass: "a-pass" }),
+    );
+    vi.stubGlobal("fetch", send);
+    const { apiAfterCall } = await openCall(TEST_CALL);
+
+    away = true;
+    const saved = apiAfterCall.end.$post({
+      json: { outcome: "answered", transcript: [] },
+    });
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    away = false;
+    await vi.runAllTimersAsync();
+
+    expect((await saved).status).toBe(200);
+  });
+
   it("is not sent again once the API has refused it", async () => {
     const refusal = () => Response.json({ detail: "No." }, { status: 404 });
     expect(await openWith(refusal)).toEqual({ outcome: "failed", sent: 1 });

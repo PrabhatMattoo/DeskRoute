@@ -9,7 +9,7 @@ import {
 } from "../../repositories/services.ts";
 import { serviceDraftSchema } from "../../domain/schemas.ts";
 import { serviceUpdateSchema } from "../../schemas.ts";
-import { body } from "../../validate.ts";
+import { body, idParam } from "../../validate.ts";
 
 const serviceNotFound = () => new ApiError(404, "That service isn't here any more.");
 
@@ -18,17 +18,17 @@ export const services = new Hono<BusinessEnv>()
   .post("/", body(serviceDraftSchema), async (c) =>
     c.json(await createService(c.get("business").id, c.req.valid("json")), 201),
   )
-  .patch("/:id", body(serviceUpdateSchema), async (c) => {
+  .patch("/:id", idParam, body(serviceUpdateSchema), async (c) => {
     const updated = await updateService(
       c.get("business").id,
-      c.req.param("id"),
+      c.req.valid("param").id,
       c.req.valid("json"),
     );
     if (!updated) throw serviceNotFound();
     return c.json(updated);
   })
-  .delete("/:id", async (c) => {
-    const id = c.req.param("id");
+  .delete("/:id", idParam, async (c) => {
+    const id = c.req.valid("param").id;
     if (!(await deleteService(c.get("business").id, id))) throw serviceNotFound();
     return c.json({ id, deleted: true });
   });

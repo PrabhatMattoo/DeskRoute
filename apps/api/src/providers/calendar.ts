@@ -12,12 +12,16 @@ export type BusyRange = { start: Date; end: Date };
 /** A calendar DeskRoute is allowed into right now. */
 export type OpenCalendar = { token: string; id: string };
 
+/** Well inside the time the agent waits for an answer, since a caller is listening to silence. */
+const TIMEOUT_MS = 8_000;
+
 function clientFor(token: string) {
   const access = new auth.OAuth2();
   access.setCredentials({ access_token: token });
   return calendarApi({
     version: "v3",
     auth: access,
+    timeout: TIMEOUT_MS,
     fetchImplementation: (...request) => fetch(...request),
   });
 }

@@ -136,7 +136,7 @@ export function createAgentTools(call: Call) {
                 api.appointments[":id"].cancel.$post({ param: { id: appointmentId } }),
               ),
               "Could not cancel",
-              `The appointment was not cancelled. ${PASS_ON}`,
+              `It is not known whether the appointment was cancelled. Say that you could not confirm it. ${PASS_ON}`,
             )
           : { cancelled: false };
         if (!cancelled) {
@@ -286,7 +286,7 @@ export function createAgentTools(call: Call) {
             }),
           ),
           "Could not book",
-          `The appointment was not booked. ${PASS_ON}`,
+          `It is not known whether the appointment was booked. Say that you could not confirm it. ${PASS_ON}`,
         );
 
         if (status === "taken" || status === "not-offered") {

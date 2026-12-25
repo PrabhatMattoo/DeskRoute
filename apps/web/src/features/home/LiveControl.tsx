@@ -6,7 +6,7 @@ import {
   useSession,
   SessionProvider,
 } from '@livekit/components-react'
-import { TokenSource } from 'livekit-client'
+import { RoomEvent, TokenSource } from 'livekit-client'
 import { Loader2, PhoneOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -71,6 +71,13 @@ export default function LiveControl({
       }, 0)
     }
   }, [session])
+
+  // The agent hangs up by closing the room.
+  const { room } = session
+  useEffect(() => {
+    room.on(RoomEvent.Disconnected, onEnd)
+    return () => void room.off(RoomEvent.Disconnected, onEnd)
+  }, [room, onEnd])
 
   return (
     <SessionProvider session={session}>

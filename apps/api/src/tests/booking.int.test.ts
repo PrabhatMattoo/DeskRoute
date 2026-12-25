@@ -1,19 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { db } from "../db/client.ts";
 import { appointments } from "../db/schema.ts";
+import { stopClock } from "./helpers/clock.ts";
 import { makeAppointment } from "./helpers/factories.ts";
 import { fakeGoogle } from "./helpers/fake-google.ts";
 import { makeOpenBusiness, openCall } from "./helpers/calls.ts";
 
-/** Wednesday 7 October 2026, 10:00 in New York. */
-const NOW = new Date("2026-10-07T14:00:00Z");
-const TEN = "2026-10-08T14:00:00.000Z";
+stopClock();
 
-beforeEach(() => {
-  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  return () => void vi.useRealTimers();
-});
+/** Ten o'clock the day after. */
+const TEN = "2026-10-08T14:00:00.000Z";
 
 const rows = () => db.select().from(appointments);
 
@@ -126,6 +123,17 @@ describe("booking", () => {
     ]);
 
     expect(await rows()).toHaveLength(1);
+    expect(google.events.size).toBe(1);
+  });
+
+  it("books once when the same request arrives twice at the same moment", async () => {
+    const { google, book } = await setUp();
+    const id = randomUUID();
+
+    expect(await Promise.all([book(TEN, id), book(TEN, id)])).toEqual([
+      "confirmed",
+      "confirmed",
+    ]);
     expect(google.events.size).toBe(1);
   });
 

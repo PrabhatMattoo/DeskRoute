@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import type { CallApi, OpenedCall, Service } from "../api.ts";
+import type { OpenCall, OpenedCall, Service } from "../api.ts";
 
 /** A time the agent offered, and what it was offered for. */
 type OfferedTime = {
@@ -10,21 +10,21 @@ type OfferedTime = {
 };
 
 /** One call, for as long as it lasts. */
-export type Call = OpenedCall & {
-  api: CallApi;
-  log: Logger;
-  /** Handles the model can name, so it never makes up a time. */
-  offered: Map<string, OfferedTime>;
-  /** The appointments the model has been told of, which are the only ones it can cancel. */
-  known: Set<string>;
-  wasBooked: boolean;
-  wasEscalated: boolean;
-};
+export type Call = OpenedCall &
+  Omit<OpenCall, "opened"> & {
+    log: Logger;
+    /** Handles the model can name, so it never makes up a time. */
+    offered: Map<string, OfferedTime>;
+    /** The appointments the model has been told of, which are the only ones it can cancel. */
+    known: Set<string>;
+    wasBooked: boolean;
+    wasEscalated: boolean;
+  };
 
-export function startCall(opened: OpenedCall, api: CallApi, log: Logger): Call {
+export function startCall({ opened, ...apis }: OpenCall, log: Logger): Call {
   return {
     ...opened,
-    api,
+    ...apis,
     log,
     offered: new Map(),
     known: new Set(),

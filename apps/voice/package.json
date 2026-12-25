@@ -13,6 +13,7 @@
     "@livekit/noise-cancellation-node": "0.3.1",
     "@livekit/rtc-node": "1.2.4",
     "hono": "4.13.28",
+    "libphonenumber-js": "1.13.19",
     "pino": "10.4.0",
     "temporal-polyfill": "1.0.9",
     "zod": "4.6.7"

@@ -4,7 +4,7 @@ import type { BusinessEnv } from "../../types.ts";
 import { listCalls, getCallById } from "../../repositories/calls.ts";
 import { getPresignedRecordingUrl } from "../../providers/storage.ts";
 import { callsQuerySchema } from "../../schemas.ts";
-import { query } from "../../validate.ts";
+import { idParam, query } from "../../validate.ts";
 
 const callNotFound = () => new ApiError(404, "That call isn't here any more.");
 
@@ -13,13 +13,13 @@ export const calls = new Hono<BusinessEnv>()
     const { limit, offset } = c.req.valid("query");
     return c.json(await listCalls(c.get("business").id, limit, offset));
   })
-  .get("/:id", async (c) => {
-    const call = await getCallById(c.get("business").id, c.req.param("id"));
+  .get("/:id", idParam, async (c) => {
+    const call = await getCallById(c.get("business").id, c.req.valid("param").id);
     if (!call) throw callNotFound();
     return c.json(call);
   })
-  .get("/:id/recording", async (c) => {
-    const callId = c.req.param("id");
+  .get("/:id/recording", idParam, async (c) => {
+    const callId = c.req.valid("param").id;
     const call = await getCallById(c.get("business").id, callId);
     if (!call) throw callNotFound();
     if (!call.recordingKey) {

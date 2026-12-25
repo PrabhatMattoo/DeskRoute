@@ -1,228 +1,94 @@
+/** What only a real calendar confirms: it keeps the whole padded block busy, and gives it back. */
+import { and, isNotNull } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { and, eq, isNotNull } from "drizzle-orm";
-import type { BookingPolicy, BusinessHours } from "../domain/schemas.ts";
 import { closeDb, db } from "../db/client.ts";
 import { businesses } from "../db/schema.ts";
-import { getGoogleAccessToken } from "../providers/google-access.ts";
-import {
-  createCalendarEvent,
-  deleteCalendarEvent,
-  fetchBusyRanges,
-  listOwnedCalendars,
-  type OpenCalendar,
-} from "../providers/calendar.ts";
 import {
   addDays,
   filterByBusy,
   generateCandidateSlots,
   localDateIso,
-  type Slot,
 } from "../domain/scheduling.ts";
+import {
+  createCalendarEvent,
+  deleteCalendarEvent,
+  fetchBusyRanges,
+  listOwnedCalendars,
+} from "../providers/calendar.ts";
+import { getGoogleAccessToken } from "../providers/google-access.ts";
 
-/** The one property only a real calendar confirms: an event spans the padded
- *  block, so freeBusy does not report the setup and cleanup free. */
+const HOUR_MS = 60 * 60 * 1000;
 
-/** Buffers on BOTH sides, so padding is exercised whatever the agent configured. */
-const PROBE_SERVICE = {
-  durationMinutes: 30,
-  bufferBeforeMinutes: 10,
-  bufferAfterMinutes: 15,
-} as const;
-
-/** Start far enough out that a real booking today is not disturbed. */
-const SEARCH_FROM_DAYS = 2;
-const SEARCH_DAYS = 7;
-
-/** Widen the freeBusy window past the block, or Google clips the busy range to
- *  the query window and the coverage assertion becomes trivially true. */
-const WINDOW_PAD_MS = 60 * 60 * 1000;
-
-const EVENT_SUMMARY = "DeskRoute automated test — safe to delete";
-
-type LiveContext = {
-  businessId: string;
-  name: string;
-  calendar: OpenCalendar;
-  timeZone: string;
-  hours: BusinessHours;
-  policy: BookingPolicy;
-};
-
-/**
- * Resolved at module load rather than in `beforeAll`, because `describe.skipIf`
- * is evaluated at collection time and cannot see a hook's result.
- */
-async function resolveContext(): Promise<{ ctx: LiveContext | null; reason?: string }> {
-  const override = process.env.LIVE_AGENT_ID;
-
-  const rows = await db
-    .select({
-      id: businesses.id,
-      name: businesses.name,
-      timezone: businesses.timezone,
-      businessHours: businesses.businessHours,
-      minNoticeMinutes: businesses.minNoticeMinutes,
-      maxAdvanceDays: businesses.maxAdvanceDays,
-      ownerId: businesses.ownerId,
-      calendarAccountId: businesses.calendarAccountId,
-      calendarExternalId: businesses.calendarExternalId,
-    })
+/** Read as the file loads, since `describe.skipIf` cannot wait for a hook. */
+async function connectedBusiness() {
+  const [business] = await db
+    .select()
     .from(businesses)
     .where(
-      override
-        ? eq(businesses.id, override)
-        : and(
-            isNotNull(businesses.calendarExternalId),
-            isNotNull(businesses.calendarAccountId),
-          ),
+      and(
+        isNotNull(businesses.calendarAccountId),
+        isNotNull(businesses.calendarExternalId),
+      ),
     )
     .limit(1);
-
-  const agent = rows[0];
-  if (!agent) {
-    return {
-      ctx: null,
-      reason: override
-        ? `no agent with id ${override}`
-        : "no agent has a connected calendar — connect one in Settings → Business first",
-    };
-  }
-  if (!agent.calendarExternalId || !agent.calendarAccountId) {
-    return { ctx: null, reason: `agent ${agent.id} has no connected calendar` };
-  }
-
-  const token = await getGoogleAccessToken(agent.ownerId, agent.calendarAccountId);
-  if (!token) {
-    return {
-      ctx: null,
-      reason: `no Google token for agent ${agent.id} — reconnect the calendar`,
-    };
-  }
-
-  return {
-    ctx: {
-      businessId: agent.id,
-      name: agent.name,
-      calendar: { token, id: agent.calendarExternalId },
-      timeZone: agent.timezone,
-      hours: agent.businessHours,
-      policy: {
-        minNoticeMinutes: agent.minNoticeMinutes,
-        maxAdvanceDays: agent.maxAdvanceDays,
-      },
-    },
-  };
+  if (!business?.calendarAccountId || !business.calendarExternalId) return null;
+  const token = await getGoogleAccessToken(business.ownerId, business.calendarAccountId);
+  return token && { business, calendar: { token, id: business.calendarExternalId } };
 }
 
-const { ctx, reason } = await resolveContext();
-
-if (!ctx) {
-  console.warn(`\n[live] SKIPPING calendar tests: ${reason}\n`);
+const connected = await connectedBusiness();
+if (!connected) {
+  console.warn("Skipped the calendar tests, since no business has a working calendar");
 }
 
-/** Tracked outside the test so `afterAll` can clean up after a mid-test failure. */
-let strandedEventId: string | null = null;
+afterAll(closeDb);
 
-afterAll(async () => {
-  if (ctx && strandedEventId) {
-    await deleteCalendarEvent(ctx.calendar, strandedEventId).catch((err: unknown) =>
-      console.error(
-        `[live] could not clean up event ${strandedEventId} — delete it by hand:`,
-        err,
-      ),
-    );
-  }
-  // The pool holds live sockets on purpose (keepAlive, 30s idle), and those are
-  // libuv handles, so vitest never exits without this.
-  await closeDb();
-});
+describe.skipIf(!connected)("Google Calendar, for real", () => {
+  // Empty only when every test here is skipped, so nothing reads it.
+  const { business, calendar } = connected || ({} as never);
 
-describe.skipIf(ctx === null)("Google Calendar, for real", () => {
-  const live = ctx as LiveContext;
-
-  it("still lists the calendar the agent chose, as one the account owns", async () => {
-    const calendars = await listOwnedCalendars(live.calendar.token);
-
-    expect(calendars?.map((calendar) => calendar.id)).toContain(live.calendar.id);
+  it("lists the chosen calendar among those the account owns", async () => {
+    const owned = await listOwnedCalendars(calendar.token);
+    expect(owned?.map(({ id }) => id)).toContain(calendar.id);
   });
 
-  it("reserves the padded block, so buffers are not offered to the next caller", async () => {
+  it("holds the padded block while the event stands, and frees it afterwards", async () => {
     const now = new Date();
-    const fromDate = addDays(localDateIso(now, live.timeZone), SEARCH_FROM_DAYS);
-
     const candidates = generateCandidateSlots({
-      hours: live.hours,
-      policy: live.policy,
-      service: PROBE_SERVICE,
-      timeZone: live.timeZone,
+      hours: business.businessHours,
+      policy: business,
+      service: { durationMinutes: 30, bufferBeforeMinutes: 10, bufferAfterMinutes: 15 },
+      timeZone: business.timezone,
       now,
-      fromDate,
-      days: SEARCH_DAYS,
+      fromDate: addDays(localDateIso(now, business.timezone), 2),
+      days: 7,
     });
+    const isFree = async (from: Date, to: Date) =>
+      filterByBusy(candidates, await fetchBusyRanges(calendar, from, to));
+    const [slot] = await isFree(candidates[0]!.blockStart, candidates.at(-1)!.blockEnd);
+    expect(slot, "no free time in the coming week").toBeDefined();
+    const { blockStart, blockEnd } = slot!;
 
-    expect(
-      candidates.length,
-      `no candidate slots in ${SEARCH_DAYS} days from ${fromDate} — check the ` +
-        `agent's opening hours, every weekday may be closed`,
-    ).toBeGreaterThan(0);
-
-    const searchBusy = await fetchBusyRanges(
-      live.calendar,
-      candidates[0]!.blockStart,
-      candidates.at(-1)!.blockEnd,
-    );
-
-    const free = filterByBusy(candidates, searchBusy);
-    expect(free.length, "every candidate slot is already busy").toBeGreaterThan(0);
-
-    const slot: Slot = free[0]!;
-
-    // Widened, so the returned range reflects the event's real extent rather
-    // than being clipped to the query window.
-    const windowMin = new Date(slot.blockStart.getTime() - WINDOW_PAD_MS);
-    const windowMax = new Date(slot.blockEnd.getTime() + WINDOW_PAD_MS);
-
-    const eventId = await createCalendarEvent(live.calendar, {
-      summary: EVENT_SUMMARY,
-      start: slot.blockStart,
-      end: slot.blockEnd,
-      timeZone: live.timeZone,
-      description: "Written by calendar.live.test.ts. Deleted automatically.",
+    const eventId = await createCalendarEvent(calendar, {
+      summary: "DeskRoute automated test, safe to delete",
+      description: "Written by calendar.live.test.ts, which deletes it again.",
+      start: blockStart,
+      end: blockEnd,
+      timeZone: business.timezone,
     });
-    strandedEventId = eventId;
-
     try {
-      const busyAfter = await fetchBusyRanges(live.calendar, windowMin, windowMax);
-
-      // An event written over start-end rather than the block reports a busy
-      // range 10 minutes late and 15 minutes short, and fails here.
-      const covers = busyAfter.some(
-        (b) =>
-          b.start.getTime() <= slot.blockStart.getTime() &&
-          b.end.getTime() >= slot.blockEnd.getTime(),
+      // An hour either side, or Google cuts the busy time to the hours asked about.
+      const busy = await fetchBusyRanges(
+        calendar,
+        new Date(blockStart.getTime() - HOUR_MS),
+        new Date(blockEnd.getTime() + HOUR_MS),
       );
-      expect(
-        covers,
-        `no busy range covers the padded block ` +
-          `${slot.blockStart.toISOString()}–${slot.blockEnd.toISOString()}; ` +
-          `Google returned ${JSON.stringify(
-            busyAfter.map((b) => [b.start.toISOString(), b.end.toISOString()]),
-          )}`,
-      ).toBe(true);
-
-      // And the slot the agent would have offered is now correctly withheld.
-      expect(filterByBusy([slot], busyAfter)).toHaveLength(0);
+      expect(busy.some(({ start, end }) => start <= blockStart && end >= blockEnd)).toBe(
+        true,
+      );
     } finally {
-      await deleteCalendarEvent(live.calendar, eventId);
-      strandedEventId = null;
+      await deleteCalendarEvent(calendar, eventId);
     }
-
-    // Deleting frees it again — proves cancellation actually releases the time.
-    const busyFinal = await fetchBusyRanges(
-      live.calendar,
-      slot.blockStart,
-      slot.blockEnd,
-    );
-    expect(filterByBusy([slot], busyFinal)).toHaveLength(1);
+    expect(await isFree(blockStart, blockEnd)).toContainEqual(slot);
   });
 });

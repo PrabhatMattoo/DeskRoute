@@ -66,8 +66,10 @@ export function buildSessionConfig({
 
   return {
     sessionOptions,
-    inputOptions: isTest
-      ? {}
-      : { noiseCancellation: TelephonyBackgroundVoiceCancellation() },
+    inputOptions: {
+      // Without it the agent leaves and the caller stays on a silent line.
+      deleteRoomOnClose: true,
+      ...(!isTest && { noiseCancellation: TelephonyBackgroundVoiceCancellation() }),
+    },
   };
 }

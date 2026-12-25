@@ -98,8 +98,12 @@ export async function book(
   { service, start, ...request }: BookingRequest,
 ): Promise<BookingAnswer> {
   // The agent makes the id, so a request sent again after a lost answer books once.
-  const earlier = await getAppointmentById(business.id, request.id);
-  if (earlier) return earlier.status === "cancelled" ? "not-offered" : earlier.status;
+  const madeEarlier = async (): Promise<BookingAnswer | null> => {
+    const row = await getAppointmentById(business.id, request.id);
+    return row && (row.status === "cancelled" ? "not-offered" : row.status);
+  };
+  const earlier = await madeEarlier();
+  if (earlier) return earlier;
 
   // Without the minimum notice, which would refuse a time offered a few minutes ago.
   const slot = generateCandidateSlots({
@@ -152,7 +156,8 @@ export async function book(
       blockEnd: slot.blockEnd,
       status: "confirmed",
     }));
-  if (!claimed) return "taken";
+  // The same request may have arrived twice at once, and the other one made the booking.
+  if (!claimed) return (await madeEarlier()) ?? "taken";
 
   try {
     const padded = service.bufferBeforeMinutes > 0 || service.bufferAfterMinutes > 0;

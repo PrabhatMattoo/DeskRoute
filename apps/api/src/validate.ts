@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 import type { $ZodIssue } from "zod/v4/core";
 import { ApiError, type FieldLocation } from "./api-error.ts";
 
@@ -16,6 +16,11 @@ export const body = <T extends ZodType>(schema: T) =>
     if (!result.success)
       refuse(result.error.issues, (path) => ({ pointer: `#/${path}` }));
   });
+
+/** The `:id` of a route. Anything but an id names nothing, and Postgres would refuse it with an error. */
+export const idParam = zValidator("param", z.object({ id: z.uuid() }), (result) => {
+  if (!result.success) throw new ApiError(404, "There's nothing at that address.");
+});
 
 export const query = <T extends ZodType>(schema: T) =>
   zValidator("query", schema, (result) => {

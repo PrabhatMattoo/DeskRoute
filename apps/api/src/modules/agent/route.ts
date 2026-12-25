@@ -30,7 +30,7 @@ import {
   questionSchema,
 } from "../../schemas.ts";
 import type { CallEnv } from "../../types.ts";
-import { body, query } from "../../validate.ts";
+import { body, idParam, query } from "../../validate.ts";
 
 /** Beside the call and not in its way, since the caller is waiting for the greeting. */
 async function record(businessId: string, callId: string, room: string): Promise<void> {
@@ -159,9 +159,9 @@ export const duringCall = new Hono<CallEnv>()
       }),
     });
   })
-  .post("/appointments/:id/cancel", async (c) =>
+  .post("/appointments/:id/cancel", idParam, async (c) =>
     c.json({
-      cancelled: (await cancel(c.get("business"), c.req.param("id"))) !== null,
+      cancelled: (await cancel(c.get("business"), c.req.valid("param").id)) !== null,
     }),
   )
   .post("/end", body(callEndSchema), async (c) => {

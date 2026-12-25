@@ -2,9 +2,10 @@
 import { llm, voice } from "@livekit/agents";
 import { app } from "api/app";
 import { makeOpenBusiness } from "api/tests/calls";
+import { stopClock } from "api/tests/clock";
 import { fakeGoogle } from "api/tests/fake-google";
 import { rowsOf } from "api/tests/factories";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ZodType } from "zod";
 import { openCall } from "../api.ts";
 import { log } from "../log.ts";
@@ -12,18 +13,14 @@ import { startCall } from "../receptionist/call.ts";
 import { createAgentTools } from "../receptionist/tools.ts";
 import { endCall } from "../session/end-call.ts";
 
-/** Wednesday 7 October 2026, 10:00 in New York. */
-beforeEach(() => {
-  vi.useFakeTimers({ now: new Date("2026-10-07T14:00:00Z"), toFake: ["Date"] });
-  return () => void vi.useRealTimers();
-});
+stopClock();
 
 const throughApp: typeof fetch = async (input, init) => app.request(input, init);
 
 async function answerCall(callerPhone: string | null = "+14155550123") {
   const google = fakeGoogle();
   const { number } = await makeOpenBusiness();
-  const { opened, api } = await openCall(
+  const open = await openCall(
     {
       callId: crypto.randomUUID(),
       roomName: "room-1",
@@ -32,7 +29,7 @@ async function answerCall(callerPhone: string | null = "+14155550123") {
     },
     throughApp,
   );
-  const call = startCall(opened, api, log);
+  const call = startCall(open, log);
   const tools = createAgentTools(call);
   if (!("checkAvailability" in tools)) throw new Error("this business has a service");
   const run = { ctx: { disallowInterruptions: vi.fn() } } as never;

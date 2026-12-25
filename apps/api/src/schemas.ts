@@ -86,8 +86,8 @@ export const callOpenSchema = z.union([
   z.object({
     callId: z.uuid(),
     roomName: shortText,
-    dialledNumber: shortText,
-    callerPhone: shortText.min(1).nullable(),
+    dialledNumber: z.e164(),
+    callerPhone: z.e164().nullable(),
   }),
   z.object({ testBusinessId: z.uuid() }),
 ]);

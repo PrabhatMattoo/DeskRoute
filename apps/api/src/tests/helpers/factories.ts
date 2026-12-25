@@ -5,7 +5,6 @@ import { account, user } from "../../db/auth-schema.ts";
 import { db } from "../../db/client.ts";
 import {
   businesses,
-  callers,
   calls,
   escalations,
   appointments,
@@ -72,38 +71,6 @@ export async function makeBusiness(
       agentFarewell: "Goodbye.",
       agentFallback: "Let me check with the team.",
       ownerId: overrides.ownerId ?? (await makeOwner()).id,
-      ...overrides,
-    })
-    .returning();
-  return rows[0]!;
-}
-
-export async function makeCaller(
-  businessId: string,
-  overrides: Partial<typeof callers.$inferInsert> = {},
-) {
-  const rows = await db
-    .insert(callers)
-    .values({
-      businessId,
-      phoneNumber: nextPhone(),
-      lastSeenAt: new Date(),
-      ...overrides,
-    })
-    .returning();
-  return rows[0]!;
-}
-
-export async function makeCall(
-  businessId: string,
-  overrides: Partial<typeof calls.$inferInsert> = {},
-) {
-  const rows = await db
-    .insert(calls)
-    .values({
-      businessId,
-      callerPhone: nextPhone(),
-      roomName: `call-${uniq()}`,
       ...overrides,
     })
     .returning();

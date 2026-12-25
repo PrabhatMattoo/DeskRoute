@@ -97,7 +97,7 @@ it("never names a tool", () => {
   });
   const prompt = buildSystemPrompt(opened);
   const tools = Object.keys(
-    createAgentTools(startCall(opened, {} as never, {} as never)),
+    createAgentTools(startCall({ opened } as never, {} as never)),
   );
 
   expect(prompt).toContain("Q: Parking?\nA: Yes.");

@@ -76,14 +76,10 @@ export default defineAgent<ProcessData>({
     const callId = crypto.randomUUID();
     let call: Call;
     try {
-      const { opened, api } = await openCall(
+      const open = await openCall(
         isTest ? joined : { callId, roomName: ctx.room.name ?? "", ...joined },
       );
-      call = startCall(
-        opened,
-        api,
-        log.child({ callId, businessId: opened.business.id }),
-      );
+      call = startCall(open, log.child({ callId, businessId: open.opened.business.id }));
     } catch (err) {
       log.error({ err, callId }, "Could not open the call");
       await apologise(ctx, isTest);
