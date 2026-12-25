@@ -10,10 +10,11 @@ import {
   localDateIso,
 } from "../domain/scheduling.ts";
 import {
-  createCalendarEvent,
   deleteCalendarEvent,
   fetchBusyRanges,
+  listCalendarChanges,
   listOwnedCalendars,
+  putCalendarEvent,
 } from "../providers/calendar.ts";
 import { getGoogleAccessToken } from "../providers/google-access.ts";
 
@@ -52,7 +53,7 @@ describe.skipIf(!connected)("Google Calendar, for real", () => {
     expect(owned?.map(({ id }) => id)).toContain(calendar.id);
   });
 
-  it("holds the padded block while the event stands, and frees it afterwards", async () => {
+  it("holds the padded block while the event stands, says what the owner did, and frees it", async () => {
     const now = new Date();
     const candidates = generateCandidateSlots({
       hours: business.businessHours,
@@ -69,14 +70,24 @@ describe.skipIf(!connected)("Google Calendar, for real", () => {
     expect(slot, "no free time in the coming week").toBeDefined();
     const { blockStart, blockEnd } = slot!;
 
-    const eventId = await createCalendarEvent(calendar, {
+    const { syncToken } = await listCalendarChanges(calendar, null);
+    const appointmentId = crypto.randomUUID();
+    const event = {
       summary: "DeskRoute automated test, safe to delete",
       description: "Written by calendar.live.test.ts, which deletes it again.",
       start: blockStart,
       end: blockEnd,
       timeZone: business.timezone,
-    });
+    };
+    const changed = async () => (await listCalendarChanges(calendar, syncToken)).changes;
     try {
+      // Twice, as a job does when the first answer is lost.
+      await putCalendarEvent(calendar, appointmentId, event);
+      await putCalendarEvent(calendar, appointmentId, event);
+      expect(await changed()).toEqual([
+        { appointmentId, isDeleted: false, start: blockStart, end: blockEnd },
+      ]);
+
       // An hour either side, or Google cuts the busy time to the hours asked about.
       const busy = await fetchBusyRanges(
         calendar,
@@ -87,8 +98,11 @@ describe.skipIf(!connected)("Google Calendar, for real", () => {
         true,
       );
     } finally {
-      await deleteCalendarEvent(calendar, eventId);
+      await deleteCalendarEvent(calendar, appointmentId);
     }
+    // Deleted already, which a repeated job meets.
+    await deleteCalendarEvent(calendar, appointmentId);
+    expect(await changed()).toMatchObject([{ appointmentId, isDeleted: true }]);
     expect(await isFree(blockStart, blockEnd)).toContainEqual(slot);
   });
 });

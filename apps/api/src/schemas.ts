@@ -8,6 +8,7 @@ import {
   longText,
   serviceDraftSchema,
   shortText,
+  timeString,
 } from "./domain/schemas.ts";
 
 /** An unknown zone would throw inside the call, where every date is formatted with it. */
@@ -50,8 +51,9 @@ export const onboardingCreateSchema = z.object({
   phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
-export const escalationResolveSchema = z.object({
-  answer: longText.min(1, "Write an answer first."),
+/** Null settles a question the owner dealt with in person, which the agent never learns. */
+export const questionResolveSchema = z.object({
+  answer: longText.trim().min(1, "Write an answer first.").nullable(),
 });
 
 export const calendarSelectSchema = z.object({
@@ -70,8 +72,8 @@ export const callsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).catch(0).default(0),
 });
 
-export const escalationsQuerySchema = z.object({
-  status: z.enum(["pending", "resolved"]).catch("pending").default("pending"),
+export const questionsQuerySchema = z.object({
+  status: z.enum(["waiting", "answered"]).catch("waiting").default("waiting"),
 });
 
 export const areaCodeQuerySchema = z.object({
@@ -82,14 +84,15 @@ export const areaCodeQuerySchema = z.object({
 
 const spokenName = shortText.trim().nullable();
 
+const openedIn = { callId: z.uuid(), roomName: shortText };
+
 export const callOpenSchema = z.union([
   z.object({
-    callId: z.uuid(),
-    roomName: shortText,
+    ...openedIn,
     dialledNumber: z.e164(),
     callerPhone: z.e164().nullable(),
   }),
-  z.object({ testBusinessId: z.uuid() }),
+  z.object({ ...openedIn, testBusinessId: z.uuid() }),
 ]);
 
 export const callerNameSchema = z.object({ name: shortText.trim().min(1) });
@@ -103,14 +106,16 @@ export const availabilityQuerySchema = z.object({
   serviceId: z.uuid(),
   date: z.iso.date().optional(),
   partOfDay: z.enum(["morning", "afternoon", "evening"]).optional(),
+  time: timeString.optional(),
+  /** The appointment being moved, whose own time does not stand in its way. */
+  movingId: z.uuid().optional(),
 });
 
-export const bookingSchema = z.object({
-  id: z.uuid(),
-  serviceId: z.uuid(),
-  start: z.iso.datetime(),
-  callerName: spokenName,
-});
+export const appointmentsOnQuerySchema = z.object({ date: z.iso.date() });
+
+export const moveSchema = z.object({ serviceId: z.uuid(), start: z.iso.datetime() });
+
+export const bookingSchema = moveSchema.extend({ id: z.uuid(), callerName: spokenName });
 
 export const callEndSchema = z.object({
   outcome: z.enum(callOutcomeEnum.enumValues),

@@ -26,12 +26,12 @@ export const CALLER = "+14155550123";
 export async function makeOpenBusiness(
   overrides: Parameters<typeof makeBusiness>[0] = {},
 ) {
-  const owner = await makeOwner();
-  const account = await makeGoogleAccount(owner.id, {
+  const ownerId = overrides.ownerId ?? (await makeOwner()).id;
+  const account = await makeGoogleAccount(ownerId, {
     accessTokenExpiresAt: new Date(0),
   });
   const business = await makeBusiness({
-    ownerId: owner.id,
+    ownerId,
     calendarAccountId: account.id,
     calendarExternalId: BOOKINGS.id,
     ...overrides,

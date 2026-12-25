@@ -24,3 +24,11 @@ export function describeDate(date: string): string {
     month: "long",
   }).format(new Date(`${date}T00:00:00Z`));
 }
+
+/** "9:00 AM" from "09:00". Spoken aloud, so 24-hour time would be wrong. */
+export function speakTime(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const suffix = h! < 12 ? "AM" : "PM";
+  const hour = h! % 12 === 0 ? 12 : h! % 12;
+  return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
+}

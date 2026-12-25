@@ -5,8 +5,9 @@ import { log } from "./log.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
 import { startCall, type Call } from "./receptionist/call.ts";
 import { endCall } from "./session/end-call.ts";
-import { CallMetrics } from "./session/metrics.ts";
 import { buildKeyterms, buildSessionConfig } from "./session/pipeline.ts";
+import { replyTimesOf } from "./session/reply-times.ts";
+import { hangUpOnSilence } from "./session/silence.ts";
 import { whoIsCalling } from "./session/who-is-calling.ts";
 
 const CANNOT_ANSWER =
@@ -19,7 +20,6 @@ type LiveCall = {
   call: Call;
   session: voice.AgentSession;
   closeReason: voice.CloseEvent["reason"] | null;
-  metrics: CallMetrics;
 };
 
 type ProcessData = { live?: LiveCall };
@@ -76,9 +76,7 @@ export default defineAgent<ProcessData>({
     const callId = crypto.randomUUID();
     let call: Call;
     try {
-      const open = await openCall(
-        isTest ? joined : { callId, roomName: ctx.room.name ?? "", ...joined },
-      );
+      const open = await openCall({ callId, roomName: ctx.room.name ?? "", ...joined });
       call = startCall(open, log.child({ callId, businessId: open.opened.business.id }));
     } catch (err) {
       log.error({ err, callId }, "Could not open the call");
@@ -94,12 +92,7 @@ export default defineAgent<ProcessData>({
       ),
     });
     const session = new voice.AgentSession(sessionOptions);
-    const live: LiveCall = {
-      call,
-      session,
-      closeReason: null,
-      metrics: new CallMetrics(),
-    };
+    const live: LiveCall = { call, session, closeReason: null };
     ctx.proc.userData.live = live;
 
     session.on(voice.AgentSessionEventTypes.Close, ({ reason }) => {
@@ -107,10 +100,8 @@ export default defineAgent<ProcessData>({
       // Ends the job, and `onSessionEnd` then saves the call.
       ctx.shutdown(reason);
     });
-    session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
-      live.metrics.record(metrics);
-    });
     followSpeech(session, call);
+    hangUpOnSilence(session);
 
     await session.start({
       agent: new ReceptionistAgent(call),
@@ -125,12 +116,9 @@ export default defineAgent<ProcessData>({
   onSessionEnd: async (ctx) => {
     const { live } = ctx.proc.userData;
     if (!live) return;
-    const { call, session, closeReason, metrics } = live;
+    const { call, session, closeReason } = live;
     await endCall(call, session.history, closeReason);
-    call.log.info(
-      { turns: metrics.turnCount, latency: metrics.report() },
-      "Finished the call",
-    );
+    call.log.info({ replyTimes: replyTimesOf(session.history) }, "Finished the call");
   },
 });
 

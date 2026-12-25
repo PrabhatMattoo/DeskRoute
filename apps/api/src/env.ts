@@ -1,11 +1,13 @@
 /** Reads `process.env` only. In development Node loads the `.env` file beside this app into it. */
 import { z } from "zod";
 
-const RECORDING = [
-  "R2_ACCOUNT_ID",
-  "R2_ACCESS_KEY_ID",
-  "R2_SECRET_ACCESS_KEY",
-  "R2_BUCKET_NAME",
+/** Any storage that speaks S3. */
+export const STORAGE = [
+  "S3_ENDPOINT",
+  "S3_REGION",
+  "S3_BUCKET",
+  "S3_ACCESS_KEY_ID",
+  "S3_SECRET_ACCESS_KEY",
 ] as const;
 
 const GOOGLE = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const;
@@ -26,14 +28,17 @@ const envSchema = z
     LIVEKIT_API_SECRET: z.string().min(1),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
-    R2_ACCOUNT_ID: z.string().min(1).optional(),
-    R2_ACCESS_KEY_ID: z.string().min(1).optional(),
-    R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-    R2_BUCKET_NAME: z.string().min(1).optional(),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).optional(),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    /** Calls older than this are deleted, with their transcripts and recordings. */
+    KEEP_CALLS_DAYS: z.coerce.number().int().positive().default(90),
   })
   .superRefine((cfg, ctx) => {
     // A partial set reads as configured and then fails on every use.
-    for (const group of [RECORDING, GOOGLE]) {
+    for (const group of [STORAGE, GOOGLE]) {
       const missing = group.filter((key) => !cfg[key]);
       if (missing.length === group.length) continue;
       for (const key of missing) {

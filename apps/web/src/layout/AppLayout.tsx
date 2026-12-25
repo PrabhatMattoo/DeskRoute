@@ -52,9 +52,9 @@ function isPathActive(pathname: string, item: NavItem): boolean {
 
 export function AppLayout() {
   const { pathname } = useLocation()
-  const { data: pendingEscalations } = useQuery({
-    queryKey: keys.escalations('pending'),
-    queryFn: () => fetchers.escalations('pending'),
+  const { data: waitingQuestions } = useQuery({
+    queryKey: keys.questions('waiting'),
+    queryFn: () => fetchers.questions('waiting'),
   })
   const { data: session } = useQuery(sessionQuery)
   const { data: calendar } = useQuery(calendarQuery)
@@ -73,7 +73,7 @@ export function AppLayout() {
     ? setupItems(settings, calendar).filter((i) => !i.done).length
     : 0
 
-  const pendingCount = pendingEscalations?.length ?? 0
+  const pendingCount = waitingQuestions?.length ?? 0
   const name = session?.user.name
   const avatarUrl = session?.user.image
 

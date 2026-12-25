@@ -1,11 +1,12 @@
 import { Hono, type Context } from "hono";
 import { ApiError } from "../../api-error.ts";
-import { book, cancel, findTimes } from "../../booking.ts";
+import { book, cancel, findTimes, move } from "../../booking.ts";
 import { signCallPass, type CallPass } from "../../call-pass.ts";
 import { buildGreeting } from "../../domain/disclosure.ts";
 import { log } from "../../log.ts";
 import { recordingEnabled, startCallRecording } from "../../providers/storage.ts";
-import { getUpcomingByPhone } from "../../repositories/appointments.ts";
+import { addDays, zonedWallClockToUtc } from "../../domain/scheduling.ts";
+import { getCallersAppointment, listUpcoming } from "../../repositories/appointments.ts";
 import {
   getBusinessById,
   getBusinessByPhoneNumber,
@@ -17,16 +18,17 @@ import {
   saveCallSummary,
   setRecordingKey,
 } from "../../repositories/calls.ts";
-import { createEscalation } from "../../repositories/escalations.ts";
-import { listKnowledgeForPrompt } from "../../repositories/knowledge.ts";
+import { createQuestion, listAnswersForPrompt } from "../../repositories/questions.ts";
 import { getService, listServices } from "../../repositories/services.ts";
 import {
+  appointmentsOnQuerySchema,
   availabilityQuerySchema,
   bookingSchema,
   callEndSchema,
   callerNameSchema,
   callOpenSchema,
   callSummarySchema,
+  moveSchema,
   questionSchema,
 } from "../../schemas.ts";
 import type { CallEnv } from "../../types.ts";
@@ -48,40 +50,45 @@ async function rememberName(c: Context<CallEnv>, name: string | null): Promise<b
   return (await setCallerName(c.get("business").id, callerId, name)) !== null;
 }
 
+async function serviceOf(c: Context<CallEnv>, serviceId: string) {
+  const service = await getService(c.get("business").id, serviceId);
+  if (!service) throw new ApiError(404, "That service isn't here any more.");
+  return service;
+}
+
 /** Everything the agent needs to answer, in one request, since the caller waits for it. */
 export const openCall = new Hono().post("/", body(callOpenSchema), async (c) => {
   const input = c.req.valid("json");
-  const business =
-    "testBusinessId" in input
-      ? await getBusinessById(input.testBusinessId)
-      : await getBusinessByPhoneNumber(input.dialledNumber);
+  const isTest = "testBusinessId" in input;
+  const callerPhone = isTest ? null : input.callerPhone;
+  const business = isTest
+    ? await getBusinessById(input.testBusinessId)
+    : await getBusinessByPhoneNumber(input.dialledNumber);
   if (!business) throw new ApiError(404, "No business answers that number.");
 
   const recorded = recordingEnabled(business);
   const greeting = buildGreeting(business.agentGreeting, recorded);
-  const [services, knowledge, caller] = await Promise.all([
+  const [services, answers, caller] = await Promise.all([
     listServices(business.id),
-    listKnowledgeForPrompt(business.id),
-    "testBusinessId" in input ? null : upsertCaller(business.id, input.callerPhone),
+    listAnswersForPrompt(business.id),
+    upsertCaller(business.id, callerPhone),
   ]);
 
   const pass: CallPass = {
     businessId: business.id,
-    callId: null,
+    callId: input.callId,
     callerId: caller?.id ?? null,
-    callerPhone: caller?.phoneNumber ?? null,
+    callerPhone,
   };
-  if (!("testBusinessId" in input)) {
-    pass.callId = input.callId;
-    const isNew = await createCall(business.id, {
-      id: input.callId,
-      callerId: pass.callerId,
-      callerPhone: pass.callerPhone,
-      roomName: input.roomName,
-      disclosureVersion: greeting.version,
-    });
-    if (isNew && recorded) void record(business.id, input.callId, input.roomName);
-  }
+  const isNew = await createCall(business.id, {
+    id: input.callId,
+    callerId: pass.callerId,
+    callerPhone,
+    roomName: input.roomName,
+    disclosureVersion: greeting.version,
+    isTest,
+  });
+  if (isNew && recorded) void record(business.id, input.callId, input.roomName);
 
   return c.json({
     pass: await signCallPass(pass),
@@ -101,8 +108,8 @@ export const openCall = new Hono().post("/", body(callOpenSchema), async (c) => 
       fallback: business.agentFallback,
     },
     services,
-    knowledge,
-    caller: { phone: pass.callerPhone, name: caller?.name ?? null },
+    answers,
+    caller: { phone: callerPhone, name: caller?.name ?? null },
   });
 });
 
@@ -115,7 +122,7 @@ export const duringCall = new Hono<CallEnv>()
     const asked = c.req.valid("json");
     const { callId, callerId, callerPhone } = c.get("call");
     await rememberName(c, asked.callerName);
-    await createEscalation(c.get("business").id, {
+    await createQuestion(c.get("business").id, {
       callId,
       callerId,
       callerPhone,
@@ -124,55 +131,62 @@ export const duringCall = new Hono<CallEnv>()
     return c.body(null, 204);
   })
   .get("/times", query(availabilityQuerySchema), async (c) => {
-    const { serviceId, date, partOfDay } = c.req.valid("query");
+    const { serviceId, date, partOfDay, time, movingId } = c.req.valid("query");
     const business = c.get("business");
-    const service = await getService(business.id, serviceId);
-    if (!service) throw new ApiError(404, "That service isn't here any more.");
+    const asked = {
+      date: date ?? null,
+      partOfDay: partOfDay ?? null,
+      time: time ?? null,
+    };
+    const moving = movingId
+      ? await getCallersAppointment(business.id, c.get("call"), movingId)
+      : null;
     return c.json(
-      await findTimes(business, service, {
-        date: date ?? null,
-        partOfDay: partOfDay ?? null,
-      }),
+      await findTimes(business, await serviceOf(c, serviceId), asked, moving),
     );
   })
-  .get("/appointments", async (c) => {
-    const { callerPhone } = c.get("call");
+  .get("/appointments", query(appointmentsOnQuerySchema), async (c) => {
+    const { id, timezone } = c.get("business");
+    const { date } = c.req.valid("query");
+    const midnight = (day: string) => zonedWallClockToUtc(day, "00:00", timezone);
     return c.json(
-      callerPhone ? await getUpcomingByPhone(c.get("business").id, callerPhone) : [],
+      await listUpcoming(id, c.get("call"), midnight(date), midnight(addDays(date, 1))),
     );
   })
   .post("/appointments", body(bookingSchema), async (c) => {
     const { serviceId, start, id, callerName } = c.req.valid("json");
-    const business = c.get("business");
-    const service = await getService(business.id, serviceId);
-    if (!service) throw new ApiError(404, "That service isn't here any more.");
+    const service = await serviceOf(c, serviceId);
     await rememberName(c, callerName);
-    const { callerId, callerPhone } = c.get("call");
+    const { callId, callerId, callerPhone } = c.get("call");
     return c.json({
-      status: await book(business, {
+      status: await book(c.get("business"), {
         id,
         service,
         start: new Date(start),
+        callId,
         callerId,
         callerPhone,
         callerName,
       }),
     });
   })
+  .put("/appointments/:id/time", idParam, body(moveSchema), async (c) => {
+    const { serviceId, start } = c.req.valid("json");
+    const to = { service: await serviceOf(c, serviceId), start: new Date(start) };
+    const { id } = c.req.valid("param");
+    return c.json({ status: await move(c.get("business"), c.get("call"), id, to) });
+  })
   .post("/appointments/:id/cancel", idParam, async (c) =>
     c.json({
-      cancelled: (await cancel(c.get("business"), c.req.valid("param").id)) !== null,
+      cancelled: await cancel(c.get("business"), c.get("call"), c.req.valid("param").id),
     }),
   )
   .post("/end", body(callEndSchema), async (c) => {
-    const { callId } = c.get("call");
-    if (callId) await finishCall(c.get("business").id, callId, c.req.valid("json"));
+    await finishCall(c.get("business").id, c.get("call").callId, c.req.valid("json"));
     return c.body(null, 204);
   })
   .put("/summary", body(callSummarySchema), async (c) => {
-    const { callId } = c.get("call");
-    if (callId) {
-      await saveCallSummary(c.get("business").id, callId, c.req.valid("json").summary);
-    }
+    const { summary } = c.req.valid("json");
+    await saveCallSummary(c.get("business").id, c.get("call").callId, summary);
     return c.body(null, 204);
   });

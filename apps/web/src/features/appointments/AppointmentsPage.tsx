@@ -9,7 +9,7 @@ import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
-import { formatPhone, formatTime, dayKey, relativeDay } from '@/lib/formatters'
+import { formatCaller, formatTime, dayKey, relativeDay } from '@/lib/formatters'
 import { appointmentStatusConfig } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 
@@ -170,10 +170,17 @@ export function AppointmentsPage() {
                 <span className="text-muted-foreground tabular-nums">
                   {a.startTime ? formatTime(a.startTime, zone) : ''}
                 </span>
-                <span className="truncate text-foreground">{a.service}</span>
+                <span className="truncate text-foreground">
+                  {a.service}
+                  <span className="text-muted-foreground">
+                    {a.isTest && ' · Test'}
+                    {a.status === 'confirmed' &&
+                      !a.calendarWrittenAt &&
+                      ' · Not in your calendar yet'}
+                  </span>
+                </span>
                 <span className="truncate text-muted-foreground">
-                  {a.callerName ??
-                    (a.callerPhone ? formatPhone(a.callerPhone) : 'Name not given')}
+                  {formatCaller(a.callerName, a.callerPhone)}
                 </span>
                 <span className="text-right text-muted-foreground tabular-nums">
                   {mins ? `${mins} min` : ''}

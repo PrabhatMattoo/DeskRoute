@@ -19,7 +19,7 @@ export type StatusEntry = { label: string; tone: StatusTone }
 
 export const callOutcomeConfig: Record<CallOutcome, StatusEntry> = {
   booked: { label: 'Booked', tone: 'fact' },
-  escalated: { label: 'Escalated', tone: 'waiting' },
+  question: { label: 'Question', tone: 'waiting' },
   answered: { label: 'Answered', tone: 'quiet' },
   abandoned: { label: 'Abandoned', tone: 'quiet' },
   error: { label: 'Error', tone: 'failed' },

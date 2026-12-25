@@ -53,7 +53,7 @@ export function makeOpenedCall(overrides: Partial<OpenedCall> = {}): OpenedCall 
         requiredResources: [],
       },
     ],
-    knowledge: [],
+    answers: [],
     caller: { phone: "+14155550123", name: null },
     ...overrides,
   };

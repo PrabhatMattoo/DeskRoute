@@ -1,4 +1,4 @@
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   EgressClient,
@@ -6,16 +6,11 @@ import {
   EncodedFileType,
   S3Upload,
 } from "livekit-server-sdk";
-import { env } from "../env.ts";
+import { env, STORAGE } from "../env.ts";
 
-const R2_KEYS = [
-  "R2_ACCOUNT_ID",
-  "R2_ACCESS_KEY_ID",
-  "R2_SECRET_ACCESS_KEY",
-  "R2_BUCKET_NAME",
-] as const;
+const URL_LASTS_SECONDS = 60 * 60;
 
-export const storageConfigured = R2_KEYS.every((key) => Boolean(env[key]));
+export const storageConfigured = STORAGE.every((key) => Boolean(env[key]));
 
 /** The one value behind both egress and the disclosure. Never read `recordCalls`
  *  directly, or the two can disagree. */
@@ -23,40 +18,41 @@ export function recordingEnabled(business: { recordCalls: boolean }): boolean {
   return business.recordCalls && storageConfigured;
 }
 
-function r2Config() {
+function storage() {
   if (!storageConfigured) {
-    throw new Error("recording storage is not configured, set the R2_* variables");
+    throw new Error("recording storage is not configured, set the S3_* variables");
   }
   return {
-    endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-    accessKeyId: env.R2_ACCESS_KEY_ID!,
-    secretAccessKey: env.R2_SECRET_ACCESS_KEY!,
-    bucket: env.R2_BUCKET_NAME!,
+    endpoint: env.S3_ENDPOINT!,
+    region: env.S3_REGION!,
+    bucket: env.S3_BUCKET!,
+    accessKeyId: env.S3_ACCESS_KEY_ID!,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
   };
 }
 
 // Built on first use, so an install without storage can still import this module.
-let r2Client: S3Client | null = null;
+let client: S3Client | null = null;
 
-function getR2(): S3Client {
-  const cfg = r2Config();
-  r2Client ??= new S3Client({
-    region: "auto",
-    endpoint: cfg.endpoint,
-    credentials: { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey },
+function s3(): S3Client {
+  const { endpoint, region, accessKeyId, secretAccessKey } = storage();
+  client ??= new S3Client({
+    endpoint,
+    region,
+    credentials: { accessKeyId, secretAccessKey },
+    // Works everywhere, where a bucket of its own subdomain does not.
+    forcePathStyle: true,
   });
-  return r2Client;
+  return client;
 }
-
-const recordingKey = (callId: string) => `recordings/${callId}.ogg`;
 
 /** Answers with the key the audio is written to. LiveKit stops recording once everyone has left. */
 export async function startCallRecording(
   roomName: string,
   callId: string,
 ): Promise<string> {
-  const { bucket, endpoint, accessKeyId, secretAccessKey } = r2Config();
-  const key = recordingKey(callId);
+  const { bucket, endpoint, region, accessKeyId, secretAccessKey } = storage();
+  const key = `recordings/${callId}.ogg`;
   const output = new EncodedFileOutput({
     fileType: EncodedFileType.OGG,
     filepath: key,
@@ -68,7 +64,7 @@ export async function startCallRecording(
         bucket,
         endpoint,
         forcePathStyle: true,
-        region: "auto",
+        region,
       }),
     },
   });
@@ -84,11 +80,15 @@ export async function startCallRecording(
   return key;
 }
 
-export async function getPresignedRecordingUrl(callId: string): Promise<string> {
-  const cfg = r2Config();
+export async function getPresignedRecordingUrl(key: string): Promise<string> {
   return getSignedUrl(
-    getR2(),
-    new GetObjectCommand({ Bucket: cfg.bucket, Key: recordingKey(callId) }),
-    { expiresIn: 3600 },
+    s3(),
+    new GetObjectCommand({ Bucket: storage().bucket, Key: key }),
+    { expiresIn: URL_LASTS_SECONDS },
   );
+}
+
+/** S3 answers the same for a file that is already gone. */
+export async function deleteRecording(key: string): Promise<void> {
+  await s3().send(new DeleteObjectCommand({ Bucket: storage().bucket, Key: key }));
 }

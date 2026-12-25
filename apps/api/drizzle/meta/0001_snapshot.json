@@ -1,6 +1,6 @@
 {
-  "id": "bc2626c3-a281-496f-a192-628e0ce71df9",
-  "prevId": "9bf5f515-be77-4f35-9107-37cc5f93712e",
+  "id": "dc84c8f2-4cb4-46d1-9a62-99957150dd6a",
+  "prevId": "1aade59b-6141-421c-953b-9a639f8b90ea",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23,6 +23,12 @@
         },
         "caller_id": {
           "name": "caller_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "call_id": {
+          "name": "call_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -82,9 +88,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "external_event_id": {
-          "name": "external_event_id",
-          "type": "text",
+        "calendar_written_at": {
+          "name": "calendar_written_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -141,6 +147,15 @@
           "tableFrom": "appointments",
           "columnsFrom": ["caller_id"],
           "tableTo": "callers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "appointments_call_id_calls_id_fk": {
+          "name": "appointments_call_id_calls_id_fk",
+          "tableFrom": "appointments",
+          "columnsFrom": ["call_id"],
+          "tableTo": "calls",
           "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "set null"
@@ -252,7 +267,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": false
         },
         "checklist_dismissed": {
           "name": "checklist_dismissed",
@@ -282,6 +297,12 @@
         },
         "calendar_external_id": {
           "name": "calendar_external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "calendar_sync_token": {
+          "name": "calendar_sync_token",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -459,6 +480,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "is_test": {
+          "name": "is_test",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "started_at": {
           "name": "started_at",
           "type": "timestamp with time zone",
@@ -560,272 +588,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.escalations": {
-      "name": "escalations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "business_id": {
-          "name": "business_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "call_id": {
-          "name": "call_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caller_id": {
-          "name": "caller_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caller_phone": {
-          "name": "caller_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "caller_name": {
-          "name": "caller_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "question": {
-          "name": "question",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "transcript_excerpt": {
-          "name": "transcript_excerpt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "escalation_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "escalations_business_status_created_at_idx": {
-          "name": "escalations_business_status_created_at_idx",
-          "columns": [
-            {
-              "expression": "business_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "escalations_call_question_dedup_idx": {
-          "name": "escalations_call_question_dedup_idx",
-          "columns": [
-            {
-              "expression": "call_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"question\")",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"escalations\".\"call_id\" IS NOT NULL",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "escalations_business_id_businesses_id_fk": {
-          "name": "escalations_business_id_businesses_id_fk",
-          "tableFrom": "escalations",
-          "columnsFrom": ["business_id"],
-          "tableTo": "businesses",
-          "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "escalations_call_id_calls_id_fk": {
-          "name": "escalations_call_id_calls_id_fk",
-          "tableFrom": "escalations",
-          "columnsFrom": ["call_id"],
-          "tableTo": "calls",
-          "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        },
-        "escalations_caller_id_callers_id_fk": {
-          "name": "escalations_caller_id_callers_id_fk",
-          "tableFrom": "escalations",
-          "columnsFrom": ["caller_id"],
-          "tableTo": "callers",
-          "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.knowledge_items": {
-      "name": "knowledge_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "business_id": {
-          "name": "business_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_escalation_id": {
-          "name": "source_escalation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "question": {
-          "name": "question",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "knowledge_items_business_created_at_idx": {
-          "name": "knowledge_items_business_created_at_idx",
-          "columns": [
-            {
-              "expression": "business_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "knowledge_items_business_id_businesses_id_fk": {
-          "name": "knowledge_items_business_id_businesses_id_fk",
-          "tableFrom": "knowledge_items",
-          "columnsFrom": ["business_id"],
-          "tableTo": "businesses",
-          "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "knowledge_items_source_escalation_id_escalations_id_fk": {
-          "name": "knowledge_items_source_escalation_id_escalations_id_fk",
-          "tableFrom": "knowledge_items",
-          "columnsFrom": ["source_escalation_id"],
-          "tableTo": "escalations",
-          "columnsTo": ["id"],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.phone_numbers": {
       "name": "phone_numbers",
       "schema": "",
@@ -913,6 +675,160 @@
           "nullsNotDistinct": false
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.questions": {
+      "name": "questions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "call_id": {
+          "name": "call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caller_id": {
+          "name": "caller_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caller_phone": {
+          "name": "caller_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "caller_name": {
+          "name": "caller_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "question": {
+          "name": "question",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "questions_business_created_at_idx": {
+          "name": "questions_business_created_at_idx",
+          "columns": [
+            {
+              "expression": "business_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "questions_call_question_dedup_idx": {
+          "name": "questions_call_question_dedup_idx",
+          "columns": [
+            {
+              "expression": "call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"question\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"questions\".\"call_id\" IS NOT NULL",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "questions_business_id_businesses_id_fk": {
+          "name": "questions_business_id_businesses_id_fk",
+          "tableFrom": "questions",
+          "columnsFrom": ["business_id"],
+          "tableTo": "businesses",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "questions_call_id_calls_id_fk": {
+          "name": "questions_call_id_calls_id_fk",
+          "tableFrom": "questions",
+          "columnsFrom": ["call_id"],
+          "tableTo": "calls",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "questions_caller_id_callers_id_fk": {
+          "name": "questions_caller_id_callers_id_fk",
+          "tableFrom": "questions",
+          "columnsFrom": ["caller_id"],
+          "tableTo": "callers",
+          "columnsTo": ["id"],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1422,12 +1338,7 @@
     "public.call_outcome": {
       "name": "call_outcome",
       "schema": "public",
-      "values": ["answered", "booked", "escalated", "abandoned", "error"]
-    },
-    "public.escalation_status": {
-      "name": "escalation_status",
-      "schema": "public",
-      "values": ["pending", "resolved"]
+      "values": ["answered", "booked", "question", "abandoned", "error"]
     }
   },
   "schemas": {},

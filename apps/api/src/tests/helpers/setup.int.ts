@@ -5,5 +5,8 @@ import { copyForThisWorker } from "./database.ts";
 process.env.DATABASE_URL = await copyForThisWorker();
 
 const { emptyDatabase } = await import("./factories.ts");
+const { startQueue } = await import("../../queue.ts");
+
+await startQueue();
 
 beforeEach(emptyDatabase);

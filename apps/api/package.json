@@ -28,6 +28,7 @@
     "hono": "4.13.28",
     "livekit-server-sdk": "2.21.0",
     "pg": "8.23.1",
+    "pg-boss": "12.43.0",
     "pino": "10.4.0",
     "temporal-polyfill": "1.0.9",
     "zod": "4.6.7"

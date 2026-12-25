@@ -6,8 +6,8 @@ import { db } from "../../db/client.ts";
 import {
   businesses,
   calls,
-  escalations,
   appointments,
+  questions,
   services,
   phoneNumbers,
 } from "../../db/schema.ts";
@@ -15,7 +15,7 @@ import { env } from "../../env.ts";
 
 /** Every business belongs to a user, so emptying that table empties all the others. */
 export async function emptyDatabase(): Promise<void> {
-  await db.execute(sql`TRUNCATE TABLE "user", verification CASCADE`);
+  await db.execute(sql`TRUNCATE TABLE "user", verification, pgboss.job CASCADE`);
 }
 
 let seq = 0;
@@ -77,23 +77,23 @@ export async function makeBusiness(
   return rows[0]!;
 }
 
-export async function makeEscalation(
+export async function makeQuestion(
   businessId: string,
-  overrides: Partial<typeof escalations.$inferInsert> = {},
+  overrides: Partial<typeof questions.$inferInsert> = {},
 ) {
   const rows = await db
-    .insert(escalations)
+    .insert(questions)
     .values({
       businessId,
       callerPhone: nextPhone(),
       question: "Do you have parking?",
-      status: "pending",
       ...overrides,
     })
     .returning();
   return rows[0]!;
 }
 
+/** Booked and already in Google, unless told otherwise. */
 export async function makeAppointment(
   businessId: string,
   overrides: Partial<typeof appointments.$inferInsert> = {},
@@ -108,6 +108,7 @@ export async function makeAppointment(
       startTime,
       endTime: new Date(startTime.getTime() + 60 * 60 * 1000),
       status: "confirmed",
+      calendarWrittenAt: new Date(),
       ...overrides,
     })
     .returning();
@@ -142,6 +143,9 @@ export async function makePhoneNumber(
   return rows[0]!;
 }
 
-/** What a table holds, for a test in another app that has no database of its own. */
-export const rowsOf = (table: "calls" | "appointments") =>
-  db.select().from(table === "calls" ? calls : appointments);
+/** What each table holds, for a test in another app that has no database of its own. */
+export const rowsOf = {
+  calls: () => db.select().from(calls),
+  appointments: () => db.select().from(appointments),
+  questions: () => db.select().from(questions),
+};

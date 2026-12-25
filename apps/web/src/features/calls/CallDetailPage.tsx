@@ -67,10 +67,16 @@ export function CallDetailPage() {
 
       <dl className="mb-7 grid grid-cols-3 gap-x-6 gap-y-4 rounded-xl bg-card p-4 shadow-control">
         <Fact label="Caller ID">
-          {call.callerPhone ? formatPhone(call.callerPhone) : 'No caller ID'}
+          {call.isTest
+            ? 'Your own test'
+            : call.callerPhone
+              ? formatPhone(call.callerPhone)
+              : 'No caller ID'}
         </Fact>
         <Fact label="When">{formatDateTime(call.startedAt, zone)}</Fact>
-        <Fact label="Length">{length ?? 'Still running'}</Fact>
+        <Fact label="Length">
+          {length ?? (call.outcome ? 'Unknown' : 'Still running')}
+        </Fact>
       </dl>
 
       <AudioPlayer callId={id} hasRecording={!!call.recordingKey} />

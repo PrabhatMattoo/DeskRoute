@@ -5,6 +5,7 @@ import { makeOpenBusiness } from "api/tests/calls";
 import { stopClock } from "api/tests/clock";
 import { fakeGoogle } from "api/tests/fake-google";
 import { rowsOf } from "api/tests/factories";
+import { runJobs } from "api/tests/jobs";
 import { describe, expect, it, vi } from "vitest";
 import type { ZodType } from "zod";
 import { openCall } from "../api.ts";
@@ -36,7 +37,13 @@ async function answerCall(callerPhone: string | null = "+14155550123") {
   return { google, call, tools, run };
 }
 
-const TOMORROW = { service: "Colour", preferredDate: "2026-10-08", partOfDay: null };
+const TOMORROW = {
+  service: "Colour",
+  preferredDate: "2026-10-08",
+  partOfDay: null,
+  preferredTime: null,
+  movingAppointmentId: null,
+};
 
 type Offer = { times: { slotId: string; time: string }[] };
 type Booking = { appointmentId: string; time: string; result: string };
@@ -59,11 +66,12 @@ describe("booking", () => {
       run,
     );
     expect(booked).toMatchObject({ time: "Thu Oct 8, 9:15 AM", service: "Colour" });
-    expect([...google.events.values()]).toMatchObject([
+    await runJobs();
+    expect([...google.events().values()]).toMatchObject([
       { summary: "Colour 9:15–10:15 AM — Dana" },
     ]);
 
-    const found = await tools.lookupAppointments.execute({}, run);
+    const found = await tools.lookupAppointments.execute({ date: "2026-10-08" }, run);
     expect(found).toEqual([
       {
         appointmentId: booked.appointmentId,
@@ -76,7 +84,8 @@ describe("booking", () => {
     expect(JSON.stringify([offered, booked, found])).not.toMatch(/\d{2}:\d{2}:\d{2}|Z"/);
 
     await tools.cancelAppointment.execute({ appointmentId: booked.appointmentId }, run);
-    expect(google.events.size).toBe(0);
+    await runJobs();
+    expect(google.events().size).toBe(0);
     expect(call.wasBooked).toBe(true);
   });
 
@@ -93,7 +102,7 @@ describe("booking", () => {
     await tools.cancelAppointment.execute({ appointmentId }, run);
 
     expect((await bookFirst()).time).toBe("Thu Oct 8, 9:00 AM");
-    expect(await rowsOf("appointments")).toEqual(
+    expect(await rowsOf.appointments()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ status: "cancelled" }),
         expect.objectContaining({ status: "confirmed" }),
@@ -101,10 +110,40 @@ describe("booking", () => {
     );
   });
 
+  it("moves a booking to a time half an hour later, and keeps one appointment", async () => {
+    const { google, tools, run } = await answerCall();
+    await tools.checkAvailability.execute(TOMORROW, run);
+    const { appointmentId } = (await tools.bookAppointment.execute(
+      { slotId: "slot_1", callerName: "Dana" },
+      run,
+    )) as Booking;
+    await runJobs();
+
+    const { times } = (await tools.checkAvailability.execute(
+      { ...TOMORROW, movingAppointmentId: appointmentId },
+      run,
+    )) as Offer;
+    expect(times.map(({ time }) => time)).toEqual([
+      "Thu Oct 8, 9:15 AM",
+      "Thu Oct 8, 9:30 AM",
+      "Thu Oct 8, 9:45 AM",
+    ]);
+    const moved = await tools.rescheduleAppointment.execute(
+      { appointmentId, slotId: times[1]!.slotId },
+      run,
+    );
+    await runJobs();
+
+    expect(moved).toMatchObject({ appointmentId, time: "Thu Oct 8, 9:30 AM" });
+    expect([...google.events().values()]).toMatchObject([
+      { summary: "Colour 9:30–10:30 AM — Dana" },
+    ]);
+  });
+
   it("does not claim a time that is only a request", async () => {
     const { google, call, tools, run } = await answerCall();
     await tools.checkAvailability.execute(TOMORROW, run);
-    google.down.add("write");
+    google.down.add("busy");
 
     const { result } = await tools.bookAppointment.execute(
       { slotId: "slot_1", callerName: null },
@@ -118,11 +157,7 @@ describe("booking", () => {
   it("sends the caller to other times when this one was taken", async () => {
     const { google, call, tools, run } = await answerCall();
     await tools.checkAvailability.execute(TOMORROW, run);
-    google.events.set("new", {
-      summary: "Dentist",
-      start: { dateTime: "2026-10-08T13:00:00Z" },
-      end: { dateTime: "2026-10-08T14:00:00Z" },
-    });
+    google.add("dentist", "2026-10-08T13:00:00Z", "2026-10-08T14:00:00Z");
 
     await expect(
       tools.bookAppointment.execute({ slotId: "slot_1", callerName: null }, run),
@@ -141,13 +176,19 @@ describe("booking", () => {
 });
 
 describe("what the model makes up", () => {
-  it("cannot book a time, cancel a booking or search a date it was never given", async () => {
+  it("cannot book a time, change a booking or search a date it was never given", async () => {
     const { tools, run } = await answerCall();
     await expect(
       tools.bookAppointment.execute({ slotId: "slot_1", callerName: null }, run),
     ).rejects.toThrow("checkAvailability");
     await expect(
       tools.cancelAppointment.execute({ appointmentId: "made-up" }, run),
+    ).rejects.toThrow("lookupAppointments");
+    await expect(
+      tools.rescheduleAppointment.execute(
+        { appointmentId: "made-up", slotId: "slot_1" },
+        run,
+      ),
     ).rejects.toThrow("lookupAppointments");
     // LiveKit types this as any schema, and it is the Zod one the tool was given.
     const parameters = tools.checkAvailability.parameters as unknown as ZodType;
@@ -163,7 +204,7 @@ describe("a business with no services", () => {
     const names = Object.keys(createAgentTools({ ...call, services: [] }));
     expect(names).not.toContain("checkAvailability");
     expect(names).not.toContain("bookAppointment");
-    expect(names).toContain("createEscalation");
+    expect(names).toContain("leaveQuestion");
   });
 });
 
@@ -179,21 +220,19 @@ describe("the end of a call", () => {
 
   it("is saved before the summary is asked for, and kept when that fails", async () => {
     const { call, tools, run } = await answerCall();
-    await tools.createEscalation.execute(
+    await tools.leaveQuestion.execute(
       { question: "Is there parking?", callerName: null },
       run,
     );
     let savedFirst: unknown;
 
     await endCall(call, history, voice.CloseReason.PARTICIPANT_DISCONNECTED, async () => {
-      savedFirst = await rowsOf("calls");
+      savedFirst = await rowsOf.calls();
       throw new Error("model unavailable");
     });
 
-    expect(savedFirst).toMatchObject([{ outcome: "escalated", transcript }]);
-    expect(await rowsOf("calls")).toMatchObject([
-      { outcome: "escalated", summary: null },
-    ]);
+    expect(savedFirst).toMatchObject([{ outcome: "question", transcript }]);
+    expect(await rowsOf.calls()).toMatchObject([{ outcome: "question", summary: null }]);
   });
 
   it("is abandoned when the caller left without a word", async () => {
@@ -208,6 +247,6 @@ describe("the end of a call", () => {
       async () => "",
     );
 
-    expect(await rowsOf("calls")).toMatchObject([{ outcome: "abandoned" }]);
+    expect(await rowsOf.calls()).toMatchObject([{ outcome: "abandoned" }]);
   });
 });

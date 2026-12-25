@@ -93,7 +93,7 @@ it("says when nothing can be booked, and why", () => {
 /** When to use a tool is on the tool, where the model reads it as it chooses. */
 it("never names a tool", () => {
   const opened = makeOpenedCall({
-    knowledge: [{ question: "Parking?", answer: "Yes." }],
+    answers: [{ question: "Parking?", answer: "Yes." }],
   });
   const prompt = buildSystemPrompt(opened);
   const tools = Object.keys(

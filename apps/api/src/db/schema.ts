@@ -19,12 +19,10 @@ import { account, user } from "./auth-schema.ts";
 export const callOutcomeEnum = pgEnum("call_outcome", [
   "answered",
   "booked",
-  "escalated",
+  "question",
   "abandoned",
   "error",
 ]);
-
-export const escalationStatusEnum = pgEnum("escalation_status", ["pending", "resolved"]);
 
 export const appointmentStatusEnum = pgEnum("appointment_status", [
   "requested",
@@ -64,7 +62,7 @@ export const businesses = pgTable("businesses", {
     .notNull()
     .default(DEFAULT_BOOKING_POLICY.maxAdvanceDays),
   /** The owner's preference. What happens is `recordingEnabled()`. */
-  recordCalls: boolean("record_calls").notNull().default(true),
+  recordCalls: boolean("record_calls").notNull().default(false),
   checklistDismissed: boolean("checklist_dismissed").notNull().default(false),
   /** Hours are valid from creation, so this cannot tick itself off from the data. */
   hoursSeen: boolean("hours_seen").notNull().default(false),
@@ -76,6 +74,8 @@ export const businesses = pgTable("businesses", {
     onDelete: "set null",
   }),
   calendarExternalId: text("calendar_external_id"),
+  /** Where the last look at the calendar ended, as Google names it. Null asks for everything again. */
+  calendarSyncToken: text("calendar_sync_token"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -130,6 +130,8 @@ export const calls = pgTable(
     /** Null for a withheld number. Never a placeholder identity. */
     callerPhone: text("caller_phone"),
     roomName: text("room_name").notNull(),
+    /** Made from the browser by the owner, and left out of every figure. */
+    isTest: boolean("is_test").notNull().default(false),
     startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     outcome: callOutcomeEnum("outcome"),
@@ -146,8 +148,9 @@ export const calls = pgTable(
   ],
 );
 
-export const escalations = pgTable(
-  "escalations",
+/** What a caller asked and the agent could not answer. Once it has an answer, every later caller gets it. */
+export const questions = pgTable(
+  "questions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
     businessId: uuid("business_id")
@@ -159,44 +162,17 @@ export const escalations = pgTable(
     /** An anonymous caller has no `callers` row, so the name lives here. */
     callerName: text("caller_name"),
     question: text("question").notNull(),
-    transcriptExcerpt: text("transcript_excerpt"),
-    status: escalationStatusEnum("status").notNull().default("pending"),
     answer: text("answer"),
+    /** Null while it waits for the owner. Set without an answer, it was dealt with once and is never taught. */
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    index("escalations_business_status_created_at_idx").on(
-      table.businessId,
-      table.status,
-      table.createdAt,
-    ),
-    uniqueIndex("escalations_call_question_dedup_idx")
-      .on(table.callId, sql`lower(${table.question})`)
-      .where(sql`${table.callId} IS NOT NULL`),
-  ],
-);
-
-export const knowledgeItems = pgTable(
-  "knowledge_items",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    businessId: uuid("business_id")
-      .notNull()
-      .references(() => businesses.id, { onDelete: "cascade" }),
-    sourceEscalationId: uuid("source_escalation_id").references(() => escalations.id, {
-      onDelete: "set null",
-    }),
-    question: text("question").notNull(),
-    answer: text("answer").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index("knowledge_items_business_created_at_idx").on(
-      table.businessId,
-      table.createdAt,
-    ),
+    index("questions_business_created_at_idx").on(table.businessId, table.createdAt),
+    uniqueIndex("questions_call_question_dedup_idx")
+      .on(table.callId, sql`lower(${table.question})`)
+      .where(sql`${table.callId} IS NOT NULL`),
   ],
 );
 
@@ -242,6 +218,8 @@ export const appointments = pgTable(
       .notNull()
       .references(() => businesses.id, { onDelete: "cascade" }),
     callerId: uuid("caller_id").references(() => callers.id, { onDelete: "set null" }),
+    /** The call it was made in, which may change it even when the caller's number is withheld. */
+    callId: uuid("call_id").references(() => calls.id, { onDelete: "set null" }),
     callerPhone: text("caller_phone"),
     callerName: text("caller_name"),
     serviceId: uuid("service_id").references(() => services.id, { onDelete: "set null" }),
@@ -253,8 +231,8 @@ export const appointments = pgTable(
     blockStart: timestamp("block_start", { withTimezone: true }),
     blockEnd: timestamp("block_end", { withTimezone: true }),
     status: appointmentStatusEnum("status").notNull(),
-    /** The event's id in Google Calendar. */
-    externalEventId: text("external_event_id"),
+    /** When Google Calendar last took it as it stands. Null while that is still to happen. */
+    calendarWrittenAt: timestamp("calendar_written_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

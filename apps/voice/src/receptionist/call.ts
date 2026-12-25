@@ -15,10 +15,10 @@ export type Call = OpenedCall &
     log: Logger;
     /** Handles the model can name, so it never makes up a time. */
     offered: Map<string, OfferedTime>;
-    /** The appointments the model has been told of, which are the only ones it can cancel. */
+    /** The appointments the model has been told of, which are the only ones it can move or cancel. */
     known: Set<string>;
     wasBooked: boolean;
-    wasEscalated: boolean;
+    leftQuestion: boolean;
   };
 
 export function startCall({ opened, ...apis }: OpenCall, log: Logger): Call {
@@ -29,6 +29,6 @@ export function startCall({ opened, ...apis }: OpenCall, log: Logger): Call {
     offered: new Map(),
     known: new Set(),
     wasBooked: false,
-    wasEscalated: false,
+    leftQuestion: false,
   };
 }

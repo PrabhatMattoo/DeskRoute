@@ -6,22 +6,19 @@ import { generateCallSummary } from "./summary.ts";
 import { extractTranscript } from "./transcript.ts";
 
 function outcomeOf(
-  call: Pick<Call, "wasBooked" | "wasEscalated">,
+  call: Pick<Call, "wasBooked" | "leftQuestion">,
   transcript: TranscriptEntry[],
   reason: voice.CloseEvent["reason"] | null,
 ): CallEnding["outcome"] {
   if (reason === voice.CloseReason.ERROR) return "error";
-  // One line is the greeting, so the caller left without a word.
-  const leftAtOnce =
-    reason === voice.CloseReason.PARTICIPANT_DISCONNECTED && transcript.length <= 1;
-  if (leftAtOnce) return "abandoned";
+  if (!transcript.some(({ role }) => role === "user")) return "abandoned";
   if (call.wasBooked) return "booked";
-  return call.wasEscalated ? "escalated" : "answered";
+  return call.leftQuestion ? "question" : "answered";
 }
 
 /** The transcript is saved first, so a summary that hangs or fails costs only the summary. */
 export async function endCall(
-  call: Pick<Call, "wasBooked" | "wasEscalated" | "apiAfterCall" | "log">,
+  call: Pick<Call, "wasBooked" | "leftQuestion" | "apiAfterCall" | "log">,
   history: llm.ChatContext,
   reason: voice.CloseEvent["reason"] | null,
   summarize: typeof generateCallSummary = generateCallSummary,

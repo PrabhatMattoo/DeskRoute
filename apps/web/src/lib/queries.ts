@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
-import type { EscalationStatus } from './api-types'
+import type { QuestionStatus } from './api-types'
 import { authClient } from './auth-client'
 import { client } from './client'
 import type { Period } from './types'
@@ -9,10 +9,9 @@ export const keys = {
   /* Prefixes, so an invalidation meaning "every period" is written in these keys
      rather than a bare array that stops matching when the shape changes. */
   metricsAll: ['metrics'] as const,
-  escalationsAll: ['escalations'] as const,
+  questionsAll: ['questions'] as const,
   metrics: (period: Period) => ['metrics', period] as const,
-  escalations: (status: EscalationStatus) => ['escalations', status] as const,
-  knowledge: ['knowledge'] as const,
+  questions: (status: QuestionStatus) => ['questions', status] as const,
   calls: () => ['calls'] as const,
   call: (id: string) => ['calls', id] as const,
   callRecording: (id: string) => ['calls', id, 'recording'] as const,
@@ -24,10 +23,8 @@ export const fetchers = {
   metrics: (period: Period) =>
     parseResponse(client.admin.metrics.$get({ query: { period } })),
 
-  escalations: (status: EscalationStatus) =>
-    parseResponse(client.admin.escalations.$get({ query: { status } })),
-
-  knowledge: () => parseResponse(client.admin.knowledge.$get()),
+  questions: (status: QuestionStatus) =>
+    parseResponse(client.admin.questions.$get({ query: { status } })),
 
   calls: ({ limit, offset }: { limit: number; offset: number }) =>
     parseResponse(

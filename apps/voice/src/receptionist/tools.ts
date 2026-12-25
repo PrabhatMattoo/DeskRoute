@@ -3,10 +3,31 @@ import { llm } from "@livekit/agents";
 import { parseResponse } from "hono/client";
 import { z } from "zod";
 import type { Call } from "./call.ts";
-import { describeDate, describeTime } from "./spoken-time.ts";
+import { describeDate, describeTime, speakTime } from "./spoken-time.ts";
 
 const PASS_ON =
-  "Tell the caller, offer to pass the request on to the team, and use createEscalation once they agree.";
+  "Tell the caller, offer to pass the request on to the team, and use leaveQuestion once they agree.";
+
+const UNKNOWN_APPOINTMENT =
+  "No appointment has that id. Use lookupAppointments, and use an id it returns.";
+
+const UNKNOWN_SLOT =
+  "No time in this call has that slot id. Use checkAvailability, and use a slot id it returns.";
+
+const TIME_GONE =
+  "That time has just been taken. Use checkAvailability now, before speaking. Then tell the caller the time has gone and offer the new ones.";
+
+const knownAppointment = z
+  .string()
+  .describe(
+    "The id of the appointment, copied exactly from lookupAppointments or bookAppointment.",
+  );
+
+const chosenSlot = z
+  .string()
+  .describe(
+    "The slot id of the time the caller chose, copied exactly from checkAvailability, for example slot_1.",
+  );
 
 /** `.claude/rules/prompts.md` says how each of these strings is written. */
 export function createAgentTools(call: Call) {
@@ -33,7 +54,7 @@ export function createAgentTools(call: Call) {
   };
 
   const conversation = {
-    createEscalation: llm.tool({
+    leaveQuestion: llm.tool({
       description:
         "Passes one question or request to the business owner, who replies after the call. " +
         "Use it when the facts in the instructions leave a question unanswered, when the caller wants a service that is not listed, or when another tool says to. " +
@@ -59,7 +80,7 @@ export function createAgentTools(call: Call) {
           "Could not save the question",
           "The question was not saved. Tell the caller it could not be passed on, and ask them to call again later.",
         );
-        call.wasEscalated = true;
+        call.leftQuestion = true;
         return "The question is saved. Tell the caller the team will get back to them.";
       },
     }),
@@ -84,23 +105,30 @@ export function createAgentTools(call: Call) {
 
     lookupAppointments: llm.tool({
       description:
-        "Returns the caller's upcoming appointments, found by the number they are calling from, with each time in the business's timezone. " +
-        "Use it when the caller asks about an appointment they already have, or wants to cancel one. " +
-        "It does not find an appointment that was booked from another number.",
-      parameters: z.object({}),
-      execute: async () => {
-        if (!call.caller.phone) {
+        "Returns the caller's appointments on one day, booked from the number they are calling from or earlier in this call, with each time in the business's timezone. " +
+        "Use it when the caller asks about an appointment they already have, or wants to move or cancel one. " +
+        "Ask which day the appointment is on first, and use it after they have answered. " +
+        "It finds nothing on other days, and nothing booked from another number.",
+      parameters: z.object({
+        date: z.iso
+          .date()
+          .describe(
+            "The day of the appointment as the caller said it, as YYYY-MM-DD, for example 2026-09-24.",
+          ),
+      }),
+      execute: async ({ date }) => {
+        const found = await attempt(
+          parseResponse(api.appointments.$get({ query: { date } })),
+          "Could not look up appointments",
+          `The appointments could not be read. ${PASS_ON}`,
+        );
+        if (found.length === 0 && !call.caller.phone) {
           throw new ToolError(
             `The caller's number is withheld, so their appointments cannot be found. ${PASS_ON}`,
           );
         }
-        const found = await attempt(
-          parseResponse(api.appointments.$get()),
-          "Could not look up appointments",
-          `The appointments could not be read. ${PASS_ON}`,
-        );
         if (found.length === 0) {
-          return "No upcoming appointment was booked from this number. Tell the caller, and offer to book one.";
+          return `No appointment on ${describeDate(date)} was booked from this number. Tell the caller, and ask whether it could be on another day.`;
         }
         return found.map(({ id, service, startTime, status }) => {
           call.known.add(id);
@@ -119,15 +147,9 @@ export function createAgentTools(call: Call) {
       description:
         "Cancels one appointment and removes it from the calendar. " +
         "Use it after reading the appointment's service and time to the caller and hearing them agree to cancel it. " +
-        "It accepts an appointment id that lookupAppointments or bookAppointment returned in this call. " +
+        "To change the time, use rescheduleAppointment instead. " +
         "A cancelled appointment cannot be restored, though the same time can be booked again.",
-      parameters: z.object({
-        appointmentId: z
-          .string()
-          .describe(
-            "The id of the appointment, copied exactly from lookupAppointments or bookAppointment.",
-          ),
-      }),
+      parameters: z.object({ appointmentId: knownAppointment }),
       execute: async ({ appointmentId }, { ctx }) => {
         ctx.disallowInterruptions();
         const { cancelled } = call.known.has(appointmentId)
@@ -139,11 +161,7 @@ export function createAgentTools(call: Call) {
               `It is not known whether the appointment was cancelled. Say that you could not confirm it. ${PASS_ON}`,
             )
           : { cancelled: false };
-        if (!cancelled) {
-          throw new ToolError(
-            "No appointment has that id. Use lookupAppointments, and cancel with an id it returns.",
-          );
-        }
+        if (!cancelled) throw new ToolError(UNKNOWN_APPOINTMENT);
         return "The appointment is cancelled. Tell the caller, and ask whether there is anything else.";
       },
     }),
@@ -174,9 +192,9 @@ export function createAgentTools(call: Call) {
 
     checkAvailability: llm.tool({
       description:
-        "Returns up to three times a service can be booked, each with a slot id, in the business's timezone. " +
-        "Use it before naming any time to the caller, and again when the caller wants another day or part of the day. " +
-        "Read the times to the caller and ask which one they want. " +
+        "Returns up to three free times for a service, each with a slot id, in the business's timezone. " +
+        "Use it before naming any time to the caller, and again whenever the caller names another day or time. " +
+        "Other times can be free too, so say that a time is not free only when the result says so. " +
         "When no time is free, it returns a sentence that says why and what to do.",
       parameters: z.object({
         service: z
@@ -194,8 +212,29 @@ export function createAgentTools(call: Call) {
           .describe(
             "The part of the day the caller asked for: morning is before 12, afternoon is 12 to 5, evening is after 5. Null when the caller named none.",
           ),
+        preferredTime: z.iso
+          .time({ precision: -1 })
+          .nullable()
+          .describe(
+            "The time the caller asked for, on a 24-hour clock as HH:MM, for example 14:00 for two in the afternoon. Null when the caller named no time.",
+          ),
+        movingAppointmentId: z
+          .string()
+          .nullable()
+          .describe(
+            "The id of the appointment the caller wants to move, copied exactly from lookupAppointments or bookAppointment. Null for a new booking.",
+          ),
       }),
-      execute: async ({ service: name, preferredDate, partOfDay }) => {
+      execute: async ({
+        service: name,
+        preferredDate,
+        partOfDay,
+        preferredTime,
+        movingAppointmentId: movingId,
+      }) => {
+        if (movingId && !call.known.has(movingId)) {
+          throw new ToolError(UNKNOWN_APPOINTMENT);
+        }
         // A provider that leaves the enum unenforced can return a name that is not listed.
         const service = call.services.find((s) => s.name === name);
         if (!service) {
@@ -211,6 +250,8 @@ export function createAgentTools(call: Call) {
                 serviceId: service.id,
                 ...(preferredDate && { date: preferredDate }),
                 ...(partOfDay && { partOfDay }),
+                ...(preferredTime && { time: preferredTime }),
+                ...(movingId && { movingId }),
               },
             }),
           ),
@@ -235,6 +276,9 @@ export function createAgentTools(call: Call) {
               ...(found.closed && {
                 note: `The business is closed on ${day}. Say so first, then offer the times below.`,
               }),
+              ...(preferredTime && {
+                askedTime: `${speakTime(preferredTime)} is ${found.isAskedTimeFree ? "free" : "not free. Say so first, then offer the times below"}.`,
+              }),
               service: service.name,
               times: found.times.map((start) => {
                 const slotId = `slot_${call.offered.size + 1}`;
@@ -248,16 +292,12 @@ export function createAgentTools(call: Call) {
 
     bookAppointment: llm.tool({
       description:
-        "Books one time that checkAvailability returned in this call. " +
+        "Books a new appointment at one time that checkAvailability returned in this call. " +
         "Use it after the caller has chosen a time and has been asked for their name. " +
         "Its result says whether the time is booked or still has to be confirmed by the team, so tell the caller only what the result says. " +
-        "It fails when the time has been taken in the meantime.",
+        "It fails when the time has been taken in the meantime, and it does not move an appointment the caller already has.",
       parameters: z.object({
-        slotId: z
-          .string()
-          .describe(
-            "The slot id of the time the caller chose, copied exactly from checkAvailability, for example slot_1.",
-          ),
+        slotId: chosenSlot,
         callerName: z
           .string()
           .nullable()
@@ -268,11 +308,7 @@ export function createAgentTools(call: Call) {
       execute: async ({ slotId, callerName: spoken }, { ctx }) => {
         ctx.disallowInterruptions();
         const offer = call.offered.get(slotId);
-        if (!offer) {
-          throw new ToolError(
-            "No time in this call has that slot id. Use checkAvailability, and book a slot id it returns.",
-          );
-        }
+        if (!offer) throw new ToolError(UNKNOWN_SLOT);
 
         const { status } = await attempt(
           parseResponse(
@@ -290,9 +326,7 @@ export function createAgentTools(call: Call) {
         );
 
         if (status === "taken" || status === "not-offered") {
-          throw new ToolError(
-            "That time has just been taken. Use checkAvailability now, before speaking. Then tell the caller the time has gone and offer the new ones.",
-          );
+          throw new ToolError(TIME_GONE);
         }
         call.wasBooked = true;
         call.known.add(offer.appointmentId);
@@ -305,6 +339,52 @@ export function createAgentTools(call: Call) {
               ? "Booked. Tell the caller the service and the time."
               : "Not booked yet. Tell the caller the request is saved and the team will call to confirm the time.",
         };
+      },
+    }),
+
+    rescheduleAppointment: llm.tool({
+      description:
+        "Moves an appointment the caller already has to a time that checkAvailability returned in this call. " +
+        "Use it after the caller has chosen the new time. " +
+        "It keeps the old time when the new one has been taken in the meantime, so the caller never loses both. " +
+        "It does not make a second appointment.",
+      parameters: z.object({ appointmentId: knownAppointment, slotId: chosenSlot }),
+      execute: async ({ appointmentId, slotId }, { ctx }) => {
+        ctx.disallowInterruptions();
+        if (!call.known.has(appointmentId)) throw new ToolError(UNKNOWN_APPOINTMENT);
+        const offer = call.offered.get(slotId);
+        if (!offer) throw new ToolError(UNKNOWN_SLOT);
+
+        const { status } = await attempt(
+          parseResponse(
+            api.appointments[":id"].time.$put({
+              param: { id: appointmentId },
+              json: { serviceId: offer.service.id, start: offer.start },
+            }),
+          ),
+          "Could not reschedule",
+          `It is not known whether the appointment was moved. Say that you could not confirm it. ${PASS_ON}`,
+        );
+
+        switch (status) {
+          case "taken":
+          case "not-offered":
+            throw new ToolError(TIME_GONE);
+          case "unknown":
+            throw new ToolError(UNKNOWN_APPOINTMENT);
+          case "unreadable":
+            throw new ToolError(
+              `The calendar could not be read, so the appointment keeps its old time. ${PASS_ON}`,
+            );
+          case "moved":
+            call.wasBooked = true;
+            return {
+              appointmentId,
+              service: offer.service.name,
+              time: describeTime(offer.start, business.timezone),
+              result: "Moved. Tell the caller the service and the new time.",
+            };
+        }
       },
     }),
   };

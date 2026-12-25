@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { ApiError } from "../../api-error.ts";
 import { auth } from "../../auth.ts";
 import { getGoogleAccessToken } from "../../providers/google-access.ts";
-import { updateBusiness } from "../../repositories/businesses.ts";
+import { chooseCalendar } from "../../repositories/businesses.ts";
 import { CALENDAR_SCOPES, listOwnedCalendars } from "../../providers/calendar.ts";
 import { calendarSelectSchema } from "../../schemas.ts";
 import type { BusinessEnv } from "../../types.ts";
@@ -49,17 +49,11 @@ export const calendar = new Hono<BusinessEnv>()
       throw new ApiError(409, "That calendar isn't available any more. Choose another.");
     }
 
-    await updateBusiness(c.get("business").id, {
-      calendarAccountId: accountId,
-      calendarExternalId: calendarId,
-    });
+    await chooseCalendar(c.get("business"), { accountId, calendarId });
     return c.body(null, 204);
   })
   // The Google account stays linked, since it can also be how the owner signs in.
   .delete("/", async (c) => {
-    await updateBusiness(c.get("business").id, {
-      calendarAccountId: null,
-      calendarExternalId: null,
-    });
+    await chooseCalendar(c.get("business"), null);
     return c.body(null, 204);
   });

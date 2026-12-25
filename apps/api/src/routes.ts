@@ -12,8 +12,7 @@ import { signIn } from "./modules/sign-in/route.ts";
 import { onboarding } from "./modules/onboarding/route.ts";
 import { metrics } from "./modules/metrics/route.ts";
 import { calls } from "./modules/calls/route.ts";
-import { escalations } from "./modules/escalations/route.ts";
-import { knowledge } from "./modules/knowledge/route.ts";
+import { questions } from "./modules/questions/route.ts";
 import { appointments } from "./modules/appointments/route.ts";
 import { services } from "./modules/services/route.ts";
 import { settings } from "./modules/settings/route.ts";
@@ -32,8 +31,7 @@ const businessRoutes = new Hono<BusinessEnv>()
   .use(requireUser, requireBusiness)
   .route("/metrics", metrics)
   .route("/calls", calls)
-  .route("/escalations", escalations)
-  .route("/knowledge", knowledge)
+  .route("/questions", questions)
   .route("/appointments", appointments)
   .route("/services", services)
   .route("/settings", settings)

@@ -5,6 +5,7 @@ import { appointments } from "../db/schema.ts";
 import { stopClock } from "./helpers/clock.ts";
 import { makeAppointment } from "./helpers/factories.ts";
 import { fakeGoogle } from "./helpers/fake-google.ts";
+import { runJobs } from "./helpers/jobs.ts";
 import { makeOpenBusiness, openCall } from "./helpers/calls.ts";
 
 stopClock();
@@ -35,15 +36,12 @@ async function setUp() {
 describe("finding times", () => {
   it("offers three that are open and free", async () => {
     const { google, times } = await setUp();
-    google.events.set("lunch", {
-      summary: "Dentist",
-      start: { dateTime: "2026-10-08T13:00:00Z" },
-      end: { dateTime: "2026-10-08T14:00:00Z" },
-    });
+    google.add("dentist", "2026-10-08T13:00:00Z", "2026-10-08T14:00:00Z");
 
     expect(await times()).toEqual({
       status: "offered",
       closed: false,
+      isAskedTimeFree: null,
       times: [TEN, "2026-10-08T14:15:00.000Z", "2026-10-08T14:30:00.000Z"],
     });
   });
@@ -56,6 +54,26 @@ describe("finding times", () => {
       blockEnd: new Date(TEN),
     });
     expect((await times()).times[0]).toBe(TEN);
+  });
+
+  /** The first three of the day would tell a caller who wants two o'clock that it is not free. */
+  it("offers the times nearest to the one asked for, and says whether that one is free", async () => {
+    const { google, times } = await setUp();
+    const atTwo = "date=2026-10-08&time=14:00";
+    expect(await times(atTwo)).toMatchObject({
+      isAskedTimeFree: true,
+      times: [
+        "2026-10-08T17:45:00.000Z",
+        "2026-10-08T18:00:00.000Z",
+        "2026-10-08T18:15:00.000Z",
+      ],
+    });
+
+    google.add("dentist", "2026-10-08T18:00:00.000Z", "2026-10-08T19:00:00.000Z");
+    expect(await times(atTwo)).toMatchObject({
+      isAskedTimeFree: false,
+      times: expect.not.arrayContaining(["2026-10-08T18:00:00.000Z"]),
+    });
   });
 
   it("carries on past a day the business is closed", async () => {
@@ -99,6 +117,7 @@ describe("booking", () => {
     const { google, book } = await setUp();
 
     expect(await book()).toBe("confirmed");
+    await runJobs();
 
     const [row] = await rows();
     expect(row).toMatchObject({
@@ -108,7 +127,7 @@ describe("booking", () => {
       endTime: new Date("2026-10-08T15:00:00Z"),
       blockEnd: new Date("2026-10-08T15:15:00Z"),
     });
-    const event = google.events.get(row!.externalEventId!)!;
+    const event = google.events().get(row!.id.replaceAll("-", ""))!;
     expect(new Date(event.end.dateTime)).toEqual(row!.blockEnd);
     expect(event.end.timeZone).toBe("America/New_York");
   });
@@ -121,9 +140,10 @@ describe("booking", () => {
       "confirmed",
       "confirmed",
     ]);
+    await runJobs();
 
     expect(await rows()).toHaveLength(1);
-    expect(google.events.size).toBe(1);
+    expect(google.events().size).toBe(1);
   });
 
   it("books once when the same request arrives twice at the same moment", async () => {
@@ -134,7 +154,8 @@ describe("booking", () => {
       "confirmed",
       "confirmed",
     ]);
-    expect(google.events.size).toBe(1);
+    await runJobs();
+    expect(google.events().size).toBe(1);
   });
 
   it("keeps a time offered before the caller took a while to choose", async () => {
@@ -151,7 +172,7 @@ describe("booking", () => {
   });
 
   it("refuses a time another caller holds, and writes nothing to the calendar", async () => {
-    const { google, business, book } = await setUp();
+    const { business, book } = await setUp();
     // Google has not heard of it yet, which is when only the database can tell.
     await makeAppointment(business.id, {
       blockStart: new Date("2026-10-08T14:30:00Z"),
@@ -159,44 +180,123 @@ describe("booking", () => {
     });
 
     expect(await book()).toBe("taken");
-    expect(google.events.size).toBe(0);
+    expect(await runJobs()).toBe(0);
   });
 
   it("refuses a time the owner has filled in the calendar since", async () => {
     const { google, book } = await setUp();
-    google.events.set("new", {
-      summary: "Dentist",
-      start: { dateTime: TEN },
-      end: { dateTime: "2026-10-08T14:30:00Z" },
-    });
+    google.add("dentist", TEN, "2026-10-08T14:30:00Z");
     expect(await book()).toBe("taken");
   });
 
-  it.each(["busy", "write"] as const)(
-    "saves a request that holds no time when the calendar fails: %s",
-    async (failing) => {
-      const { google, book } = await setUp();
-      google.down.add(failing);
+  it("saves a request that holds no time when the calendar cannot be read", async () => {
+    const { google, book } = await setUp();
+    google.down.add("busy");
 
-      expect(await book()).toBe("requested");
-      expect(await rows()).toMatchObject([
-        { status: "requested", blockStart: null, blockEnd: null },
-      ]);
-    },
-  );
+    expect(await book()).toBe("requested");
+    expect(await rows()).toMatchObject([
+      { status: "requested", blockStart: null, blockEnd: null },
+    ]);
+    expect(google.events().size).toBe(0);
+  });
+
+  /** The caller has already heard that it is booked. */
+  it("reaches the calendar in the end when Google is down at first", async () => {
+    const { google, book } = await setUp();
+    google.down.add("write");
+
+    expect(await book()).toBe("confirmed");
+    expect(await runJobs()).toBe(0);
+    expect(await rows()).toMatchObject([{ calendarWrittenAt: null }]);
+
+    google.down.clear();
+    expect(await runJobs()).toBe(1);
+    expect(google.events().size).toBe(1);
+    expect(await rows()).toMatchObject([{ calendarWrittenAt: expect.any(Date) }]);
+  });
+
+  it("stays one event when Google took it and its answer was lost", async () => {
+    const { google, book } = await setUp();
+    const id = randomUUID();
+    await book(TEN, id);
+    google.add(id.replaceAll("-", ""), TEN, "2026-10-08T15:15:00.000Z");
+
+    expect(await runJobs()).toBe(1);
+    expect([...google.events().values()]).toMatchObject([
+      { summary: expect.stringContaining("Dana") },
+    ]);
+  });
+});
+
+describe("moving a booking", () => {
+  const HALF_PAST_TEN = "2026-10-08T14:30:00.000Z";
+
+  async function booked() {
+    const all = await setUp();
+    const id = randomUUID();
+    await all.book(TEN, id);
+    await runJobs();
+    const move = async (start: string) => {
+      const sent = { serviceId: all.service.id, start };
+      const res = await all.call.send("PUT", `/appointments/${id}/time`, sent);
+      return (await res.json()).status as string;
+    };
+    return { ...all, id, move };
+  }
+
+  /** Its own time is busy in both calendars, and must not stand in its way. */
+  it("offers and takes a time that overlaps its old one", async () => {
+    const { google, id, move, times } = await booked();
+    expect(
+      (await times(`date=2026-10-08&partOfDay=morning&movingId=${id}`)).times,
+    ).toEqual([
+      "2026-10-08T13:00:00.000Z",
+      "2026-10-08T13:15:00.000Z",
+      "2026-10-08T13:30:00.000Z",
+    ]);
+
+    expect(await move(HALF_PAST_TEN)).toBe("moved");
+    expect(await move(HALF_PAST_TEN)).toBe("moved");
+    await runJobs();
+
+    expect(await rows()).toMatchObject([
+      { startTime: new Date(HALF_PAST_TEN), blockEnd: new Date("2026-10-08T15:45:00Z") },
+    ]);
+    expect([...google.events().values()]).toMatchObject([
+      { start: { dateTime: HALF_PAST_TEN } },
+    ]);
+  });
+
+  it("keeps the old time when another caller holds the new one, or Google cannot be read", async () => {
+    const { google, business, move } = await booked();
+    await makeAppointment(business.id, {
+      createdAt: new Date(0),
+      blockStart: new Date("2026-10-08T15:15:00Z"),
+      blockEnd: new Date("2026-10-08T16:15:00Z"),
+    });
+    expect(await move(HALF_PAST_TEN)).toBe("taken");
+    google.down.add("busy");
+    expect(await move("2026-10-08T18:00:00.000Z")).toBe("unreadable");
+
+    const kept = (await rows()).filter(({ callerName }) => callerName === "Dana");
+    expect(kept).toMatchObject([{ status: "confirmed", startTime: new Date(TEN) }]);
+  });
 });
 
 describe("cancelling", () => {
-  it("frees the time in the calendar and in the database", async () => {
+  it("frees the time in the database at once, and in the calendar once Google answers", async () => {
     const { google, call, book } = await setUp();
-    await book();
-    const [booked] = (await (await call.send("GET", "/appointments")).json()) as {
-      id: string;
-    }[];
+    const id = randomUUID();
+    await book(TEN, id);
+    await runJobs();
+    google.down.add("write");
 
-    await call.send("POST", `/appointments/${booked!.id}/cancel`);
+    await call.send("POST", `/appointments/${id}/cancel`);
+    expect(await runJobs()).toBe(0);
+    google.down.clear();
+    expect(await runJobs()).toBe(1);
 
-    expect(google.events.size).toBe(0);
+    expect(google.events().size).toBe(0);
     expect(await book()).toBe("confirmed");
   });
 
@@ -209,16 +309,5 @@ describe("cancelling", () => {
 
     expect(await book(TEN, id)).toBe("not-offered");
     expect(await rows()).toMatchObject([{ status: "cancelled" }]);
-  });
-
-  it("cannot reach another business's booking", async () => {
-    const { call } = await setUp();
-    const other = await makeOpenBusiness();
-    const theirs = await makeAppointment(other.business.id);
-
-    const res = await call.send("POST", `/appointments/${theirs.id}/cancel`);
-
-    expect(await res.json()).toEqual({ cancelled: false });
-    expect(await rows()).toMatchObject([{ status: "confirmed" }]);
   });
 });

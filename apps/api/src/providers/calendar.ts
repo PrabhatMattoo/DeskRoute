@@ -1,4 +1,5 @@
 import { auth, calendar as calendarApi } from "@googleapis/calendar";
+import { z } from "zod";
 
 /** What booking needs from Google: when the owner is busy, their calendars, and events on them. */
 export const CALENDAR_SCOPES = [
@@ -78,8 +79,19 @@ export async function fetchBusyRanges(
   );
 }
 
-export async function createCalendarEvent(
+/** Google takes an id of our own, so writing one event twice never makes two. */
+const eventIdOf = (appointmentId: string) => appointmentId.replaceAll("-", "");
+
+const appointmentIdOf = (eventId: string) =>
+  z
+    .uuid()
+    .safeParse(eventId.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5"))
+    .data;
+
+/** Writes the event, or brings one already there up to date, even one that was deleted. */
+export async function putCalendarEvent(
   calendar: OpenCalendar,
+  appointmentId: string,
   event: {
     summary: string;
     description: string;
@@ -87,29 +99,85 @@ export async function createCalendarEvent(
     end: Date;
     timeZone: string;
   },
-): Promise<string> {
-  const { data } = await clientFor(calendar.token).events.insert({
-    calendarId: calendar.id,
-    requestBody: {
-      summary: event.summary,
-      description: event.description,
-      start: { dateTime: event.start.toISOString(), timeZone: event.timeZone },
-      end: { dateTime: event.end.toISOString(), timeZone: event.timeZone },
-    },
-  });
-  if (!data.id) throw new Error("Google created an event without an id");
-  return data.id;
+): Promise<void> {
+  const { events } = clientFor(calendar.token);
+  const eventId = eventIdOf(appointmentId);
+  const requestBody = {
+    status: "confirmed",
+    summary: event.summary,
+    start: { dateTime: event.start.toISOString(), timeZone: event.timeZone },
+    end: { dateTime: event.end.toISOString(), timeZone: event.timeZone },
+  };
+  try {
+    await events.insert({
+      calendarId: calendar.id,
+      requestBody: { ...requestBody, id: eventId, description: event.description },
+    });
+  } catch (err) {
+    if (statusOf(err) !== 409) throw err;
+    // Only what is ours, since the owner may have written a note in it.
+    await events.patch({ calendarId: calendar.id, eventId, requestBody });
+  }
 }
 
-/** An event the owner has already deleted is as good as deleted. */
+/** An event that is gone already, or was never written, is as good as deleted. */
 export async function deleteCalendarEvent(
   calendar: OpenCalendar,
-  eventId: string,
+  appointmentId: string,
 ): Promise<void> {
   try {
-    await clientFor(calendar.token).events.delete({ calendarId: calendar.id, eventId });
+    await clientFor(calendar.token).events.delete({
+      calendarId: calendar.id,
+      eventId: eventIdOf(appointmentId),
+    });
   } catch (err) {
-    if (statusOf(err) === 410) return;
+    if (statusOf(err) !== 410 && statusOf(err) !== 404) throw err;
+  }
+}
+
+/** An event of ours as the calendar has it now. Null times are an event that lasts whole days. */
+export type CalendarChange = {
+  appointmentId: string;
+  isDeleted: boolean;
+  start: Date | null;
+  end: Date | null;
+};
+
+/** What happened to our events since the token was given out, and the token to ask with next. */
+export async function listCalendarChanges(
+  calendar: OpenCalendar,
+  since: string | null,
+): Promise<{ changes: CalendarChange[]; syncToken: string | null }> {
+  const { events } = clientFor(calendar.token);
+  const changes: CalendarChange[] = [];
+  let pageToken: string | undefined;
+  try {
+    for (;;) {
+      const { data } = await events.list({
+        calendarId: calendar.id,
+        // The owner's other events are theirs, so nothing about them is asked for but the time.
+        fields: "items(id,status,start,end),nextPageToken,nextSyncToken",
+        maxResults: 2_500,
+        showDeleted: true,
+        pageToken,
+        ...(since ? { syncToken: since } : { timeMin: new Date().toISOString() }),
+      });
+      for (const { id, status, start, end } of data.items ?? []) {
+        const appointmentId = appointmentIdOf(id ?? "");
+        if (!appointmentId) continue;
+        changes.push({
+          appointmentId,
+          isDeleted: status === "cancelled",
+          start: start?.dateTime ? new Date(start.dateTime) : null,
+          end: end?.dateTime ? new Date(end.dateTime) : null,
+        });
+      }
+      if (!data.nextPageToken) return { changes, syncToken: data.nextSyncToken ?? null };
+      pageToken = data.nextPageToken;
+    }
+  } catch (err) {
+    // Google forgets a token after a while, and asks for everything to be read again.
+    if (since && statusOf(err) === 410) return listCalendarChanges(calendar, null);
     throw err;
   }
 }

@@ -46,9 +46,9 @@ export type Weekday = (typeof WEEKDAYS)[number];
 
 /** 24-hour local wall clock. */
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-const timeString = z.string().regex(TIME_RE, "Use a 24-hour time such as 09:00.");
+export const timeString = z.string().regex(TIME_RE, "Use a 24-hour time such as 09:00.");
 
-const toMinutes = (hhmm: string) => {
+export const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h! * 60 + m!;
 };

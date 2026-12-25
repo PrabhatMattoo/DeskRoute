@@ -44,7 +44,7 @@ export function CallStats({
     setParams(p, { replace: true })
   }
 
-  const { totalCalls, afterHoursCalls, confirmedBookings, pendingEscalations } = metrics
+  const { totalCalls, afterHoursCalls, confirmedBookings, waitingQuestions } = metrics
   const who = agentName.trim() || 'Your agent'
 
   return (
@@ -72,15 +72,15 @@ export function CallStats({
           )}
         </p>
 
-        {pendingEscalations > 0 && (
+        {waitingQuestions > 0 && (
           <Link
             to="/escalations/queue"
             className="group flex w-fit items-center gap-1.5 tabular-nums text-accent-ink hover:underline"
           >
             <span>
-              <span className="font-medium">{pendingEscalations}</span>{' '}
-              {plural(pendingEscalations, 'question is', 'questions are')} waiting for
-              your answer.
+              <span className="font-medium">{waitingQuestions}</span>{' '}
+              {plural(waitingQuestions, 'question is', 'questions are')} waiting for your
+              answer.
             </span>
             <ArrowRight className="size-4 shrink-0" />
           </Link>

@@ -26,10 +26,14 @@ function columns(zone: string | undefined): Column<CallListItem>[] {
       key: 'summary',
       header: 'Summary',
       width: 'minmax(0,1fr)',
-      cell: (c) =>
-        c.summary || (
-          <span className="text-muted-foreground">Hung up during the greeting</span>
-        ),
+      cell: (c) => (
+        <>
+          {c.isTest && <span className="text-muted-foreground">Test: </span>}
+          {c.summary || (
+            <span className="text-muted-foreground">Hung up during the greeting</span>
+          )}
+        </>
+      ),
     },
     {
       key: 'caller',

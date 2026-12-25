@@ -1,5 +1,7 @@
 export const UNIQUE_VIOLATION = "23505";
 
+export const EXCLUSION_VIOLATION = "23P01";
+
 const MAX_DEPTH = 5;
 
 /** Drizzle wraps the driver error, so the pg code and constraint sit on `cause`. */

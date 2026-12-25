@@ -1,6 +1,6 @@
 import { Temporal } from "temporal-polyfill";
 import type { BusyRange } from "../providers/calendar.ts";
-import { WEEKDAYS } from "./schemas.ts";
+import { toMinutes, WEEKDAYS } from "./schemas.ts";
 import type {
   BookingPolicy,
   BusinessHours,
@@ -183,11 +183,36 @@ export function filterByBusy(slots: Slot[], busy: BusyRange[]): Slot[] {
   );
 }
 
+function minuteOfDay(instant: Date, timeZone: string): number {
+  const { hour, minute } = inZone(instant, timeZone);
+  return hour * 60 + minute;
+}
+
+/** How far a slot is from a time on the clock, whatever its day. */
+export function minutesFrom(slot: Slot, hhmm: string, timeZone: string): number {
+  return Math.abs(minuteOfDay(slot.start, timeZone) - toMinutes(hhmm));
+}
+
+/** What stays busy once an appointment gives its own time back, which Google may have joined to its neighbours. */
+export function withoutBlock(busy: BusyRange[], own: BusyRange): BusyRange[] {
+  const earlier = (a: Date, b: Date) => (a < b ? a : b);
+  const later = (a: Date, b: Date) => (a > b ? a : b);
+  return busy
+    .flatMap(({ start, end }) => [
+      { start, end: earlier(end, own.start) },
+      { start: later(start, own.end), end },
+    ])
+    .filter(({ start, end }) => start < end);
+}
+
 /**
  * The appointment's own window in the business's timezone. The event spans the
  * padded block and Google renders it in the viewer's zone, so the title says both.
  */
-export function describeAppointmentWindow(slot: Slot, timeZone: string): string {
+export function describeAppointmentWindow(
+  slot: Pick<Slot, "start" | "end">,
+  timeZone: string,
+): string {
   const fmt = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hour: "numeric",

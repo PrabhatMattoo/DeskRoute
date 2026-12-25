@@ -17,12 +17,23 @@ const env = {
   LLM_MODEL: "anthropic/claude-haiku-4.5",
   OPENROUTER_API_KEY: "test-key",
   OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
-  SUMMARY_LLM_MODEL: "openai/gpt-4o-mini",
 };
 
 const INTEGRATION = "**/*.int.test.ts";
-const LIVE = "**/*.live.test.ts";
+/** One of them checks the real calendar, and the other talks to the real agent. */
+const LIVE = "apps/api/src/tests/*.live.test.ts";
+const CONVERSATIONS = "apps/voice/src/tests/*.live.test.ts";
 const HELPERS = "apps/api/src/tests/helpers";
+
+const database = {
+  globalSetup: [`${HELPERS}/database.ts`],
+  setupFiles: [`${HELPERS}/setup.int.ts`],
+};
+
+/** These come from the agent's own settings, since the conversations are held with the real model. */
+const withoutModels = Object.fromEntries(
+  Object.entries(env).filter(([name]) => !/^(LIVEKIT|LLM|OPENROUTER)_/.test(name)),
+);
 
 export default defineConfig({
   test: {
@@ -32,7 +43,7 @@ export default defineConfig({
           name: "unit",
           env,
           include: ["apps/{api,voice}/src/tests/*.test.ts"],
-          exclude: [INTEGRATION, LIVE],
+          exclude: [INTEGRATION, LIVE, CONVERSATIONS],
         },
       },
       {
@@ -40,11 +51,25 @@ export default defineConfig({
           name: "int",
           env,
           include: [INTEGRATION],
-          globalSetup: [`${HELPERS}/database.ts`],
-          setupFiles: [`${HELPERS}/setup.int.ts`],
+          ...database,
         },
       },
-      { test: { name: "live", include: [LIVE], testTimeout: 60_000 } },
+      {
+        test: {
+          name: "live",
+          include: [LIVE],
+          testTimeout: 60_000,
+        },
+      },
+      {
+        test: {
+          name: "conversations",
+          env: withoutModels,
+          include: [CONVERSATIONS],
+          ...database,
+          testTimeout: 60_000,
+        },
+      },
       "apps/web",
     ],
   },

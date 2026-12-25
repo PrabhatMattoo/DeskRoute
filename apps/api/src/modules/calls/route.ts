@@ -19,11 +19,10 @@ export const calls = new Hono<BusinessEnv>()
     return c.json(call);
   })
   .get("/:id/recording", idParam, async (c) => {
-    const callId = c.req.valid("param").id;
-    const call = await getCallById(c.get("business").id, callId);
+    const call = await getCallById(c.get("business").id, c.req.valid("param").id);
     if (!call) throw callNotFound();
     if (!call.recordingKey) {
       throw new ApiError(404, "This call has no recording.");
     }
-    return c.json({ url: await getPresignedRecordingUrl(callId) });
+    return c.json({ url: await getPresignedRecordingUrl(call.recordingKey) });
   });

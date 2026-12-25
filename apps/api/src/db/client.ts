@@ -21,6 +21,8 @@ pool.on("error", (err) => {
 
 export const db = drizzle(pool);
 
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /** Throws when the database cannot be reached. */
 export async function pingDatabase(): Promise<void> {
   await db.execute(sql`SELECT 1`);

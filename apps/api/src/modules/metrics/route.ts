@@ -6,7 +6,7 @@ import {
   countCalls,
   countAbandonedCalls,
   countConfirmedBookings,
-  countPendingEscalations,
+  countWaitingQuestions,
 } from "../../repositories/metrics.ts";
 import { metricsQuerySchema } from "../../schemas.ts";
 import { query } from "../../validate.ts";
@@ -21,13 +21,13 @@ export const metrics = new Hono<BusinessEnv>().get(
     const [
       totalCalls,
       confirmedBookings,
-      pendingEscalations,
+      waitingQuestions,
       abandonedCalls,
       afterHoursCalls,
     ] = await Promise.all([
       countCalls(businessId, since),
       countConfirmedBookings(businessId, since),
-      countPendingEscalations(businessId),
+      countWaitingQuestions(businessId),
       countAbandonedCalls(businessId, since),
       countAfterHoursCalls(businessId, since, businessHours, timezone),
     ]);
@@ -36,7 +36,7 @@ export const metrics = new Hono<BusinessEnv>().get(
       totalCalls,
       afterHoursCalls,
       confirmedBookings,
-      pendingEscalations,
+      waitingQuestions,
       abandonedCalls,
     });
   },

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { calls, callers } from "../db/schema.ts";
 import type { CallOutcome, TranscriptEntry } from "../db/schema.ts";
@@ -15,6 +15,7 @@ export async function createCall(
     callerPhone: string | null;
     roomName: string;
     disclosureVersion: string;
+    isTest: boolean;
   },
 ): Promise<boolean> {
   const created = await db
@@ -64,6 +65,7 @@ export async function listCalls(businessId: string, limit: number, offset: numbe
       endedAt: calls.endedAt,
       outcome: calls.outcome,
       summary: calls.summary,
+      isTest: calls.isTest,
     })
     .from(calls)
     .leftJoin(callers, eq(calls.callerId, callers.id))
@@ -87,10 +89,32 @@ export async function getCallById(businessId: string, id: string) {
       transcript: calls.transcript,
       summary: calls.summary,
       recordingKey: calls.recordingKey,
+      isTest: calls.isTest,
     })
     .from(calls)
     .leftJoin(callers, eq(calls.callerId, callers.id))
     .where(oneOf(businessId, id))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** A call whose agent stopped before it could save anything. Its length is never known. */
+export async function closeLostCalls(startedBefore: Date): Promise<void> {
+  await db
+    .update(calls)
+    .set({ outcome: "error" })
+    .where(and(isNull(calls.outcome), lt(calls.startedAt, startedBefore)));
+}
+
+export async function listCallsStartedBefore(moment: Date, limit: number) {
+  return db
+    .select({ id: calls.id, recordingKey: calls.recordingKey })
+    .from(calls)
+    .where(lt(calls.startedAt, moment))
+    .orderBy(calls.startedAt)
+    .limit(limit);
+}
+
+export async function deleteCalls(ids: string[]): Promise<void> {
+  await db.delete(calls).where(inArray(calls.id, ids));
 }

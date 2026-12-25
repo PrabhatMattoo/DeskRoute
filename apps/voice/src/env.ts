@@ -8,9 +8,8 @@ const envSchema = z
     AGENT_API_KEY: z.string().min(32),
     /** "livekit" shares the gateway with STT and TTS. "openrouter" needs credits. */
     LLM_PROVIDER: z.enum(["livekit", "openrouter"]).default("livekit"),
-    /** Model id in the selected provider's format. */
+    /** The model for the conversation and for the summary after it, as its provider writes it. */
     LLM_MODEL: z.string().min(1),
-    SUMMARY_LLM_MODEL: z.string().min(1),
     OPENROUTER_API_KEY: z.string().min(1).optional(),
     OPENROUTER_BASE_URL: z.url().optional(),
   })

@@ -6,8 +6,7 @@ import { env } from "./env.ts";
 /** What a request during a call may act on. The agent cannot change it, since only the API signs one. */
 const callPassSchema = z.object({
   businessId: z.uuid(),
-  /** Null in a browser test, which writes no call. */
-  callId: z.uuid().nullable(),
+  callId: z.uuid(),
   callerId: z.uuid().nullable(),
   callerPhone: z.string().nullable(),
 });

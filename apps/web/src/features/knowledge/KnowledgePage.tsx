@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { BookOpen, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { KnowledgeItem } from '@/lib/api-types'
+import type { QuestionItem } from '@/lib/api-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,18 +20,23 @@ export function KnowledgePage() {
   const qc = useQueryClient()
   const zone = useAgentZone()
   const [search, setSearch] = useState('')
-  const [pendingDelete, setPendingDelete] = useState<KnowledgeItem | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<QuestionItem | null>(null)
 
   const { data, isLoading } = useQuery({
-    queryKey: keys.knowledge,
-    queryFn: fetchers.knowledge,
+    queryKey: keys.questions('answered'),
+    queryFn: () => fetchers.questions('answered'),
+  })
+  const { data: settings } = useQuery({
+    queryKey: keys.settings,
+    queryFn: fetchers.settings,
   })
 
   const del = useMutation({
     mutationFn: (id: string) =>
-      parseResponse(client.admin.knowledge[':id'].$delete({ param: { id } })),
+      parseResponse(client.admin.questions[':id'].$delete({ param: { id } })),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.knowledge })
+      void qc.invalidateQueries({ queryKey: keys.questionsAll })
+      void qc.invalidateQueries({ queryKey: keys.settings })
       toast.success('Answer deleted')
     },
   })
@@ -42,7 +47,7 @@ export function KnowledgePage() {
     if (!term) return all
     return all.filter(
       (i) =>
-        i.question.toLowerCase().includes(term) || i.answer.toLowerCase().includes(term),
+        i.question.toLowerCase().includes(term) || i.answer?.toLowerCase().includes(term),
     )
   }, [data, search])
 
@@ -67,6 +72,8 @@ export function KnowledgePage() {
           </div>
           <span className="shrink-0 text-muted-foreground tabular-nums">
             {data?.length} {data?.length === 1 ? 'answer' : 'answers'}
+            {settings &&
+              `, ${Math.ceil((settings.answers.used / settings.answers.limit) * 100)}% of the space`}
           </span>
         </div>
       )}

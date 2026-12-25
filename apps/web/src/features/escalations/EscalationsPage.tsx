@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Search } from 'lucide-react'
-import type { EscalationItem, EscalationStatus } from '@/lib/api-types'
+import type { QuestionItem, QuestionStatus } from '@/lib/api-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -16,15 +16,15 @@ import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatTime } from '@/lib/formatters'
 import { groupByDay } from '@/lib/group-by-day'
 
-type Filter = 'all' | EscalationStatus
+type Filter = 'all' | QuestionStatus
 
 const FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'pending', label: 'Waiting' },
-  { id: 'resolved', label: 'Answered' },
+  { id: 'waiting', label: 'Waiting' },
+  { id: 'answered', label: 'Answered' },
 ] as const satisfies readonly { id: Filter; label: string }[]
 
-function columns(zone: string | undefined): Column<EscalationItem>[] {
+function columns(zone: string | undefined): Column<QuestionItem>[] {
   return [
     {
       key: 'time',
@@ -59,7 +59,7 @@ function columns(zone: string | undefined): Column<EscalationItem>[] {
       width: '86px',
       align: 'end',
       cell: (e) =>
-        e.status === 'pending' ? (
+        e.answer === null ? (
           <span className="font-medium text-accent-ink">Waiting</span>
         ) : (
           <span className="text-muted-foreground">Answered</span>
@@ -74,29 +74,32 @@ export function EscalationsPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [search, setSearch] = useState('')
 
-  const pending = useQuery({
-    queryKey: keys.escalations('pending'),
-    queryFn: () => fetchers.escalations('pending'),
+  const waiting = useQuery({
+    queryKey: keys.questions('waiting'),
+    queryFn: () => fetchers.questions('waiting'),
   })
-  const resolved = useQuery({
-    queryKey: keys.escalations('resolved'),
-    queryFn: () => fetchers.escalations('resolved'),
+  const answered = useQuery({
+    queryKey: keys.questions('answered'),
+    queryFn: () => fetchers.questions('answered'),
   })
 
-  const isLoading = pending.isLoading || resolved.isLoading
-  const waiting = pending.data?.length ?? 0
-  const total = (pending.data?.length ?? 0) + (resolved.data?.length ?? 0)
+  const isLoading = waiting.isLoading || answered.isLoading
+  const waitingCount = waiting.data?.length ?? 0
+  const total = waitingCount + (answered.data?.length ?? 0)
 
   const rows = useMemo(() => {
-    const all = [...(pending.data ?? []), ...(resolved.data ?? [])].sort((a, b) =>
+    const all = [...(waiting.data ?? []), ...(answered.data ?? [])].sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt),
     )
-    const byStatus = filter === 'all' ? all : all.filter((e) => e.status === filter)
+    const byStatus =
+      filter === 'all'
+        ? all
+        : all.filter((e) => (e.answer === null) === (filter === 'waiting'))
     const term = search.trim().toLowerCase()
     return term
       ? byStatus.filter((e) => e.question.toLowerCase().includes(term))
       : byStatus
-  }, [pending.data, resolved.data, filter, search])
+  }, [waiting.data, answered.data, filter, search])
 
   const groups = useMemo(() => groupByDay(rows, zone, (r) => r.createdAt), [rows, zone])
 
@@ -106,9 +109,9 @@ export function EscalationsPage() {
         title="Escalations"
         description="Questions your agent could not answer. Answer one and it never asks again."
         actions={
-          waiting > 0 ? (
+          waitingCount > 0 ? (
             <Button render={<Link to="/escalations/queue" />} nativeButton={false}>
-              Answer the queue ({waiting})
+              Answer the queue ({waitingCount})
             </Button>
           ) : undefined
         }

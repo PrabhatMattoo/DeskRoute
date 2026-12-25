@@ -54,7 +54,7 @@ function connectToApi(token: string, send: typeof fetch) {
 type Api = ReturnType<typeof connectToApi>;
 
 /** The requests a call may make, once it is open. */
-export type CallApi = Api["call"];
+type CallApi = Api["call"];
 
 type OpenCallRequest = InferRequestType<Api["calls"]["$post"]>["json"];
 

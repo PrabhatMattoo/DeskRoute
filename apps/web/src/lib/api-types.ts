@@ -8,12 +8,8 @@ export type CallDetail = InferResponseType<
   (typeof client.admin.calls)[':id']['$get'],
   200
 >
-export type EscalationItem = InferResponseType<
-  typeof client.admin.escalations.$get,
-  200
->[number]
-export type KnowledgeItem = InferResponseType<
-  typeof client.admin.knowledge.$get,
+export type QuestionItem = InferResponseType<
+  typeof client.admin.questions.$get,
   200
 >[number]
 export type AppointmentItem = InferResponseType<
@@ -27,7 +23,9 @@ export type BookableCalendar = CalendarStatus['calendars'][number]
 export type SignInOptions = InferResponseType<(typeof client)['sign-in']['$get'], 200>
 
 export type CallOutcome = NonNullable<CallListItem['outcome']>
-export type EscalationStatus = EscalationItem['status']
+export type QuestionStatus = NonNullable<
+  InferRequestType<typeof client.admin.questions.$get>['query']['status']
+>
 export type AppointmentStatus = AppointmentItem['status']
 
 export type Service = AppSettings['business']['services'][number]

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
-import type { EscalationItem } from '@/lib/api-types'
+import type { QuestionItem } from '@/lib/api-types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -16,7 +16,7 @@ import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatDateTime } from '@/lib/formatters'
 
 /**
- * One question at a time, with a way through the ones still waiting. A resolved
+ * One question at a time, with a way through the ones still waiting. An answered
  * question reached by id reads back its answer instead of offering the form.
  */
 export function QueuePage() {
@@ -25,24 +25,24 @@ export function QueuePage() {
   const [params, setParams] = useSearchParams()
   const [answer, setAnswer] = useState('')
 
-  const pending = useQuery({
-    queryKey: keys.escalations('pending'),
-    queryFn: () => fetchers.escalations('pending'),
+  const waiting = useQuery({
+    queryKey: keys.questions('waiting'),
+    queryFn: () => fetchers.questions('waiting'),
   })
-  const resolved = useQuery({
-    queryKey: keys.escalations('resolved'),
-    queryFn: () => fetchers.escalations('resolved'),
+  const answered = useQuery({
+    queryKey: keys.questions('answered'),
+    queryFn: () => fetchers.questions('answered'),
   })
 
-  const queue = pending.data ?? []
+  const queue = waiting.data ?? []
   const requestedId = params.get('id')
 
   const fromQueue = requestedId ? queue.findIndex((e) => e.id === requestedId) : 0
   const index = fromQueue >= 0 ? fromQueue : 0
-  const current: EscalationItem | undefined =
-    (requestedId && resolved.data?.find((e) => e.id === requestedId)) || queue[index]
+  const current: QuestionItem | undefined =
+    (requestedId && answered.data?.find((e) => e.id === requestedId)) || queue[index]
 
-  const isAnswered = current?.status === 'resolved'
+  const isAnswered = !!current?.answer
 
   useEffect(() => setAnswer(''), [current?.id])
 
@@ -57,15 +57,15 @@ export function QueuePage() {
   const resolve = useMutation({
     mutationFn: (text: string) =>
       parseResponse(
-        client.admin.escalations[':id'].resolve.$post({
+        client.admin.questions[':id'].resolve.$post({
           param: { id: current!.id },
           json: { answer: text },
         }),
       ),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.escalationsAll })
+      void qc.invalidateQueries({ queryKey: keys.questionsAll })
       void qc.invalidateQueries({ queryKey: keys.metricsAll })
-      void qc.invalidateQueries({ queryKey: keys.knowledge })
+      void qc.invalidateQueries({ queryKey: keys.settings })
       setAnswer('')
       const next = queue[index + 1]
       const p = new URLSearchParams(params)
@@ -76,7 +76,7 @@ export function QueuePage() {
     },
   })
 
-  if (pending.isLoading || resolved.isLoading) {
+  if (waiting.isLoading || answered.isLoading) {
     return (
       <PageContainer>
         <Skeleton className="h-5 w-40" />

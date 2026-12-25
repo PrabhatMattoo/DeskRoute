@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createCalendarEvent } from "../providers/calendar.ts";
+import { putCalendarEvent } from "../providers/calendar.ts";
 import { describeError } from "../log.ts";
 import { fakeGoogle } from "./helpers/fake-google.ts";
 
@@ -8,8 +8,9 @@ import { fakeGoogle } from "./helpers/fake-google.ts";
 describe("a logged error", () => {
   it("leaves out the caller's details when Google fails", async () => {
     fakeGoogle().down.add("write");
-    const err: unknown = await createCalendarEvent(
+    const err: unknown = await putCalendarEvent(
       { token: "renewed", id: "calendar" },
+      crypto.randomUUID(),
       {
         summary: "Colour — Dana",
         description: "",

@@ -1,8 +1,16 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, isNull, or } from "drizzle-orm";
 import type { BusinessHours } from "../domain/schemas.ts";
 import { db } from "../db/client.ts";
-import { calls, escalations, appointments } from "../db/schema.ts";
+import { appointments, calls, questions } from "../db/schema.ts";
 import { isAfterHours } from "../domain/business-hours.ts";
+
+/** The owner's own tests are no measure of the business. */
+const realCallsSince = (businessId: string, since: Date) =>
+  and(
+    eq(calls.businessId, businessId),
+    eq(calls.isTest, false),
+    gte(calls.startedAt, since),
+  );
 
 /**
  * Counted in memory because opening hours are jsonb read in the agent's own
@@ -17,7 +25,7 @@ export async function countAfterHoursCalls(
   const rows = await db
     .select({ startedAt: calls.startedAt })
     .from(calls)
-    .where(and(eq(calls.businessId, businessId), gte(calls.startedAt, since)));
+    .where(realCallsSince(businessId, since));
 
   return rows.reduce(
     (n, r) => n + (isAfterHours(r.startedAt, hours, timeZone) ? 1 : 0),
@@ -29,7 +37,7 @@ export async function countCalls(businessId: string, since: Date): Promise<numbe
   const rows = await db
     .select({ count: count() })
     .from(calls)
-    .where(and(eq(calls.businessId, businessId), gte(calls.startedAt, since)));
+    .where(realCallsSince(businessId, since));
   return Number(rows[0]!.count);
 }
 
@@ -40,13 +48,7 @@ export async function countAbandonedCalls(
   const rows = await db
     .select({ count: count() })
     .from(calls)
-    .where(
-      and(
-        eq(calls.businessId, businessId),
-        eq(calls.outcome, "abandoned"),
-        gte(calls.startedAt, since),
-      ),
-    );
+    .where(and(realCallsSince(businessId, since), eq(calls.outcome, "abandoned")));
   return Number(rows[0]!.count);
 }
 
@@ -57,8 +59,10 @@ export async function countConfirmedBookings(
   const rows = await db
     .select({ count: count() })
     .from(appointments)
+    .leftJoin(calls, eq(appointments.callId, calls.id))
     .where(
       and(
+        or(isNull(calls.id), eq(calls.isTest, false)),
         eq(appointments.businessId, businessId),
         eq(appointments.status, "confirmed"),
         gte(appointments.createdAt, since),
@@ -67,13 +71,11 @@ export async function countConfirmedBookings(
   return Number(rows[0]!.count);
 }
 
-/** Every pending escalation, ignoring the period: an unanswered question does not age out. */
-export async function countPendingEscalations(businessId: string): Promise<number> {
+/** Every one still waiting, ignoring the period: an unanswered question does not age out. */
+export async function countWaitingQuestions(businessId: string): Promise<number> {
   const rows = await db
     .select({ count: count() })
-    .from(escalations)
-    .where(
-      and(eq(escalations.businessId, businessId), eq(escalations.status, "pending")),
-    );
+    .from(questions)
+    .where(and(eq(questions.businessId, businessId), isNull(questions.resolvedAt)));
   return Number(rows[0]!.count);
 }

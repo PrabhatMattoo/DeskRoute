@@ -35,6 +35,6 @@ describe("buildLLM", () => {
     vi.stubEnv("LLM_PROVIDER", provider);
     vi.resetModules();
     const { buildLLM } = await import("../session/pipeline.ts");
-    expect(buildLLM("anthropic/claude-haiku-4.5")).toBeInstanceOf(client);
+    expect(buildLLM()).toBeInstanceOf(client);
   });
 });

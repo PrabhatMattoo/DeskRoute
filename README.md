@@ -9,10 +9,11 @@ DeskRoute answers your business's phone. It tells callers your prices and openin
 ## What it does
 
 - **Answers real phone calls** on a US number, or in your browser when you want to try it.
-- **Books appointments** from your opening hours, each service's length and what is already in your calendar. The database itself refuses two bookings for the same time.
+- **Books, moves and cancels appointments** from your opening hours, each service's length and what is already in your calendar. The database itself refuses two bookings for the same time.
+- **Follows your calendar.** Move or delete a booking in Google Calendar and DeskRoute does the same within a minute.
 - **Asks you when it doesn't know.** Answer a question once in the dashboard, and the agent can answer it on every later call.
 - **Says it is an AI** at the start of every call, and says when the call is recorded.
-- **Keeps a record** of each call: the transcript, a summary, and the audio if you turn recording on.
+- **Keeps a record** of each call: the transcript, a summary, and the audio if you turn recording on. Calls are deleted after 90 days, or whenever you set.
 
 ## How a call works
 
@@ -32,7 +33,7 @@ You need:
 - A [LiveKit Cloud](https://cloud.livekit.io) project, which carries the calls and runs the speech and AI models
 - A Google OAuth client, to book into Google Calendar
 
-A [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket is needed only to record calls, and an [OpenRouter](https://openrouter.ai) key only to use a model LiveKit doesn't offer.
+Storage that speaks S3, such as [Cloudflare R2](https://developers.cloudflare.com/r2/), is needed only to record calls, and an [OpenRouter](https://openrouter.ai) key only to use a model LiveKit doesn't offer.
 
 ### 1. Install
 
@@ -70,7 +71,7 @@ pnpm dev
 
 This starts Postgres, the API, the agent and the dashboard. Open http://localhost:5173 and create your account. The first person to sign up owns the install, and sign-up closes behind them.
 
-Set up your business, connect your calendar in Settings, and press **Test Agent** to talk to it. A test isn't logged as a call, but an appointment you book in one is real.
+Set up your business, connect your calendar in Settings, and press **Test Agent** to talk to it. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
 
 If you lose your password, `pnpm reset-password` sets a new one.
 

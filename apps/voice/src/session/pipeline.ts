@@ -5,8 +5,8 @@ import { TelephonyBackgroundVoiceCancellation } from "@livekit/noise-cancellatio
 import { env } from "../env.ts";
 
 /** Biases its transcription on what the agent just said, which fixes misheard names. */
-const STT_MODEL = "assemblyai/universal-3-5-pro" as const;
-const TTS_MODEL = "cartesia/sonic-3.5" as const;
+const STT_MODEL = "assemblyai/assemblyai-stt-3-7-realtime-agent" as const;
+const TTS_MODEL = "cartesia/sonic-3.6" as const;
 const TTS_VOICE = "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc";
 
 export type SessionConfigInput = {
@@ -25,15 +25,15 @@ export type SessionConfig = {
  * LiveKit Inference shares the gateway with STT and TTS, saving a hop on the
  * call path. OpenRouter widens model choice and needs credits on the account.
  */
-export function buildLLM(model: string): llm.LLM {
+export function buildLLM(): llm.LLM {
   if (env.LLM_PROVIDER === "openrouter") {
     return new openai.LLM({
-      model,
+      model: env.LLM_MODEL,
       baseURL: env.OPENROUTER_BASE_URL,
       apiKey: env.OPENROUTER_API_KEY,
     });
   }
-  return new inference.LLM({ model });
+  return new inference.LLM({ model: env.LLM_MODEL });
 }
 
 /** Business and service names, de-duplicated, for STT to listen for. */
@@ -50,10 +50,12 @@ export function buildSessionConfig({
 }: SessionConfigInput): SessionConfig {
   const sessionOptions: voice.AgentSessionOptions = {
     stt: new inference.STT({ model: STT_MODEL, language: "en" }),
-    llm: buildLLM(env.LLM_MODEL),
+    llm: buildLLM(),
     tts: new inference.TTS({ model: TTS_MODEL, voice: TTS_VOICE }),
     // One keyterm set, applied to whichever STT accepts a term list.
     keytermsOptions: { keyterms },
+    // Warmth and pace, and none of the "um" or laughter that would sound odd at a front desk.
+    expressive: { speechSteering: { disfluencies: false, nonverbalSounds: false } },
     turnHandling: {
       // Left undefined on purpose: that provisions the audio TurnDetector and
       // drops the endpointing floor to 300/2500ms. Setting anything forfeits both.
@@ -61,6 +63,12 @@ export function buildSessionConfig({
       // Preemptive generation is the latency win and a discarded guess costs
       // only tokens. preemptiveTts turns that guess into audio already in flight.
       preemptiveGeneration: { preemptiveTts: false },
+      interruption: {
+        // LiveKit chooses this by itself only in development and on its own cloud.
+        mode: "adaptive",
+        // Keeps what a caller says over the greeting, or while a booking is being made.
+        discardAudioIfUninterruptible: false,
+      },
     },
   };
 

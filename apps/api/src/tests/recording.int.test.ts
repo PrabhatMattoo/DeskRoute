@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 /** Storage is read once when the API starts, so this file starts one that has some. */
 beforeAll(() => {
-  for (const key of ["ACCOUNT_ID", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY", "BUCKET_NAME"]) {
-    vi.stubEnv(`R2_${key}`, "test");
+  for (const key of ["REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]) {
+    vi.stubEnv(`S3_${key}`, "test");
   }
+  vi.stubEnv("S3_ENDPOINT", "https://storage.example.com");
   vi.resetModules();
   return () => {
     vi.unstubAllEnvs();
@@ -33,8 +34,8 @@ async function setUp(recordCalls: boolean, answer = () => Response.json({})) {
       })
     ).json() as Promise<{ greeting: string }>;
   const keyOfCall = async () => {
-    const [row] = await rowsOf("calls");
-    return row && "recordingKey" in row ? row.recordingKey : undefined;
+    const [row] = await rowsOf.calls();
+    return row?.recordingKey;
   };
   return { callId, started, open, keyOfCall };
 }

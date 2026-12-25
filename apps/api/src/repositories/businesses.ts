@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import type { BusinessHours } from "../domain/schemas.ts";
 import { db } from "../db/client.ts";
-import { businesses, phoneNumbers } from "../db/schema.ts";
+import { appointments, businesses, phoneNumbers } from "../db/schema.ts";
+import { queueAppointmentWrite, type CalendarChoice } from "../queue.ts";
 
 export type BusinessRow = typeof businesses.$inferSelect;
 
@@ -24,6 +25,7 @@ const businessFields = {
   ownerId: businesses.ownerId,
   calendarAccountId: businesses.calendarAccountId,
   calendarExternalId: businesses.calendarExternalId,
+  calendarSyncToken: businesses.calendarSyncToken,
 } as const;
 
 /** A business as every route reads it. */
@@ -114,8 +116,6 @@ export async function updateBusiness(
       | "checklistDismissed"
       | "hoursSeen"
       | "timezone"
-      | "calendarAccountId"
-      | "calendarExternalId"
     >
   >,
 ): Promise<void> {
@@ -123,4 +123,75 @@ export async function updateBusiness(
     .update(businesses)
     .set({ ...patch, updatedAt: new Date() })
     .where(eq(businesses.id, id));
+}
+
+export async function listBusinessesWithCalendar(): Promise<Business[]> {
+  return db
+    .select(businessFields)
+    .from(businesses)
+    .where(
+      and(
+        isNotNull(businesses.calendarAccountId),
+        isNotNull(businesses.calendarExternalId),
+      ),
+    );
+}
+
+export function chosenCalendar(business: Business): CalendarChoice | null {
+  const { calendarAccountId: accountId, calendarExternalId: calendarId } = business;
+  return accountId && calendarId ? { accountId, calendarId } : null;
+}
+
+/** Appointments still to come are written into the calendar chosen now, and taken out of the one before. */
+export async function chooseCalendar(
+  business: Business,
+  choice: CalendarChoice | null,
+): Promise<void> {
+  const before = chosenCalendar(business);
+  const isSame =
+    before?.accountId === choice?.accountId && before?.calendarId === choice?.calendarId;
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(businesses)
+      .set({
+        calendarAccountId: choice?.accountId ?? null,
+        calendarExternalId: choice?.calendarId ?? null,
+        calendarSyncToken: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(businesses.id, business.id));
+    if (!choice) return;
+
+    const upcoming = await tx
+      .select({ appointmentId: appointments.id })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.businessId, business.id),
+          gt(appointments.endTime, new Date()),
+          ne(appointments.status, "requested"),
+        ),
+      );
+    for (const { appointmentId } of upcoming) {
+      await queueAppointmentWrite(tx, {
+        businessId: business.id,
+        appointmentId,
+        ...(before && !isSame && { leaving: before }),
+      });
+    }
+  });
+}
+
+/** Only while the same calendar is chosen, since a token means nothing to another one. */
+export async function saveSyncToken(business: Business, token: string): Promise<void> {
+  await db
+    .update(businesses)
+    .set({ calendarSyncToken: token })
+    .where(
+      and(
+        eq(businesses.id, business.id),
+        eq(businesses.calendarExternalId, business.calendarExternalId ?? ""),
+      ),
+    );
 }

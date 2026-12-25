@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openCall } from "../api.ts";
 
-const TEST_CALL = { testBusinessId: "11111111-1111-4111-8111-111111111111" };
+const TEST_CALL = {
+  callId: "22222222-2222-4222-8222-222222222222",
+  roomName: "test-room",
+  testBusinessId: "11111111-1111-4111-8111-111111111111",
+};
 
 const refused = () => {
   throw new TypeError("fetch failed");

@@ -1,6 +1,6 @@
 {
   "name": "deskroute",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,8 +17,9 @@
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --project=!live",
+    "test": "vitest run --project=!live --project=!conversations",
     "test:live": "node --env-file=apps/api/.env node_modules/vitest/vitest.mjs run --project=live",
+    "test:conversations": "node --env-file=apps/voice/.env node_modules/vitest/vitest.mjs run --project=conversations",
     "db:up": "docker compose up -d --wait",
     "db:generate": "pnpm -F api db:generate",
     "db:migrate": "pnpm -F api db:migrate",

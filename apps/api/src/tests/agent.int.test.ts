@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { db } from "../db/client.ts";
-import { callers, calls, escalations } from "../db/schema.ts";
+import { callers, calls, questions } from "../db/schema.ts";
 import { makeAppointment, makeService } from "./helpers/factories.ts";
 import {
   AGENT_API_KEY,
@@ -9,6 +9,7 @@ import {
   openCall,
   sendAsAgent,
 } from "./helpers/calls.ts";
+import { send, signUpOwner } from "./helpers/signed-in.ts";
 
 const rowOf = async (callId: string) =>
   (await db.select().from(calls)).find((row) => row.id === callId);
@@ -45,20 +46,27 @@ describe("opening a call", () => {
   it("keeps no caller for a withheld number", async () => {
     const { number } = await makeOpenBusiness();
 
-    const { callId, send } = await openCall(number, null);
+    const { callId } = await openCall(number, null);
 
     expect(await db.select().from(callers)).toEqual([]);
     expect(await rowOf(callId)).toMatchObject({ callerId: null, callerPhone: null });
-    expect(await (await send("GET", "/appointments")).json()).toEqual([]);
   });
 
-  it("writes no call for a test in the browser", async () => {
-    const { business } = await makeOpenBusiness();
+  it("keeps the owner's own test, and leaves it out of the figures", async () => {
+    const { ownerId, cookie } = await signUpOwner();
+    const { business, service } = await makeOpenBusiness({ ownerId });
+    const callId = crypto.randomUUID();
     const res = await sendAsAgent(AGENT_API_KEY, "POST", "/calls", {
+      callId,
+      roomName: "test-room",
       testBusinessId: business.id,
     });
     expect(res.status).toBe(200);
-    expect(await db.select().from(calls)).toEqual([]);
+    await makeAppointment(business.id, { callId, serviceId: service.id });
+
+    expect(await rowOf(callId)).toMatchObject({ isTest: true, callerPhone: null });
+    const figures = await send("GET", "/api/admin/metrics", undefined, cookie);
+    expect(await figures.json()).toMatchObject({ totalCalls: 0, confirmedBookings: 0 });
   });
 
   it("refuses a number nobody has", async () => {
@@ -73,18 +81,38 @@ describe("opening a call", () => {
 });
 
 describe("during a call", () => {
-  it("reads out only this caller's bookings with this business", async () => {
+  /** A number is easy to fake, so the caller also has to know the day. */
+  it("reads out only this caller's bookings, with this business, on the day they name", async () => {
     const { business, number } = await makeOpenBusiness();
     const other = await makeOpenBusiness();
-    await makeAppointment(business.id, { callerPhone: CALLER, serviceName: "Mine" });
-    await makeAppointment(business.id, { serviceName: "Another caller's" });
-    await makeAppointment(other.business.id, { callerPhone: CALLER });
+    // Eight in the evening in New York on the 7th, which is the 8th in UTC.
+    const evening = new Date("2099-10-08T00:00:00Z");
+    const mine = { callerPhone: CALLER, serviceName: "Mine", startTime: evening };
+    await makeAppointment(business.id, mine);
+    await makeAppointment(business.id, { ...mine, callerPhone: "+14155550177" });
+    await makeAppointment(other.business.id, mine);
 
     const { send } = await openCall(number);
+    const on = async (date: string) =>
+      (await send("GET", `/appointments?date=${date}`)).json();
 
-    expect(await (await send("GET", "/appointments")).json()).toMatchObject([
-      { service: "Mine" },
-    ]);
+    expect(await on("2099-10-07")).toMatchObject([{ service: "Mine" }]);
+    expect(await on("2099-10-08")).toEqual([]);
+  });
+
+  it("cannot cancel or move another caller's booking", async () => {
+    const { business, service, number } = await makeOpenBusiness();
+    const theirs = await makeAppointment(business.id);
+    const { send } = await openCall(number, null);
+
+    const cancelled = await send("POST", `/appointments/${theirs.id}/cancel`);
+    const moved = await send("PUT", `/appointments/${theirs.id}/time`, {
+      serviceId: service.id,
+      start: "2099-10-08T14:00:00.000Z",
+    });
+
+    expect(await cancelled.json()).toEqual({ cancelled: false });
+    expect(await moved.json()).toEqual({ status: "unknown" });
   });
 
   it("cannot book another business's service", async () => {
@@ -113,8 +141,8 @@ describe("during a call", () => {
     const sent = await Promise.all([ask("Do you take cats?"), ask("DO YOU TAKE CATS?")]);
 
     expect(sent.map((res) => res.status)).toEqual([204, 204]);
-    expect(await db.select().from(escalations)).toMatchObject([
-      { callId, callerName: "Dana", callerPhone: CALLER, status: "pending" },
+    expect(await db.select().from(questions)).toMatchObject([
+      { callId, callerName: "Dana", callerPhone: CALLER, resolvedAt: null },
     ]);
   });
 
