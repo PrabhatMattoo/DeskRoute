@@ -69,16 +69,6 @@ export async function listPhoneNumbers(businessId: string) {
     .orderBy(phoneNumbers.createdAt);
 }
 
-export async function addPhoneNumber(input: {
-  businessId: string;
-  e164: string;
-  provider?: typeof phoneNumbers.$inferInsert.provider;
-  providerSid?: string;
-  label?: string;
-}): Promise<void> {
-  await db.insert(phoneNumbers).values(input);
-}
-
 export async function createBusiness(input: {
   name: string;
   industry: string;
@@ -92,9 +82,8 @@ export async function createBusiness(input: {
   businessHours?: BusinessHours;
   minNoticeMinutes?: number;
   maxAdvanceDays?: number;
-}): Promise<Business> {
-  const rows = await db.insert(businesses).values(input).returning(businessFields);
-  return rows[0]!;
+}): Promise<void> {
+  await db.insert(businesses).values(input);
 }
 
 export async function updateBusiness(

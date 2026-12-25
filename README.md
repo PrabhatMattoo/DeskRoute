@@ -8,7 +8,7 @@ DeskRoute answers your business's phone. It tells callers your prices and openin
 
 ## What it does
 
-- **Answers real phone calls** on a US number, or in your browser when you want to try it.
+- **Answers calls** and holds a real conversation. For now you talk to it in your browser, since connecting a phone number isn't ready yet.
 - **Books, moves and cancels appointments** from your opening hours, each service's length and what is already in your calendar. The database itself refuses two bookings for the same time.
 - **Follows your calendar.** Move or delete a booking in Google Calendar and DeskRoute does the same within a minute.
 - **Asks you when it doesn't know.** Answer a question once in the dashboard, and the agent can answer it on every later call.
@@ -17,7 +17,7 @@ DeskRoute answers your business's phone. It tells callers your prices and openin
 
 ## How a call works
 
-A customer dials your number and LiveKit passes the call to the agent. The agent asks the API whose number it is, and gets back that business's services, hours and answers, so it can reply to most questions straight away.
+A caller connects through LiveKit, which passes the call to the agent. The agent asks the API which business the call is for, and gets back that business's services, hours and answers, so it can reply to most questions straight away.
 
 When the caller wants to book, the API works out which times are really free and the agent offers up to three. It takes a name, checks the time again, and writes the appointment into the calendar. After the call, the transcript and a summary appear in the dashboard.
 
@@ -50,8 +50,6 @@ Each `.env` file says what every setting is for. The LiveKit settings and `AGENT
 ### 2. Set up LiveKit
 
 Copy the project's URL, API key and secret into both `.env` files.
-
-For phone calls, create one [dispatch rule](https://docs.livekit.io/telephony/accepting-calls/dispatch-rule/) in LiveKit. Make it an individual rule, so each caller gets a room of their own, and set its agent to `receptionist`. Don't buy a number there, because DeskRoute buys the one you choose when you set up your business. LiveKit's plans include one US local number for free.
 
 ### 3. Set up Google
 

@@ -13,7 +13,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   Sheet,
@@ -31,8 +30,6 @@ import type { AppSettings, BookableCalendar } from '@/lib/api-types'
 import { cn } from '@/lib/utils'
 import { Section, SubRow, MEASURE } from './SettingsList'
 
-type Open = 'phone' | 'calendar' | null
-
 /** Where Google sends the owner back to, with the drawer open to pick a calendar. */
 const CALENDAR_DRAWER = '/settings?tab=connections&open=calendar'
 
@@ -44,15 +41,13 @@ function ConnectionRow({
   title,
   description,
   connected,
-  onOpen,
-  actionLabel,
+  action,
 }: {
   icon: typeof Phone
   title: string
   description: string
   connected: boolean
-  onOpen: () => void
-  actionLabel: string
+  action?: React.ReactNode
 }) {
   return (
     <li className="flex items-center justify-between gap-5 border-t border-border/60 p-4 first:border-t-0">
@@ -67,9 +62,7 @@ function ConnectionRow({
       </div>
       <div className="flex shrink-0 items-center gap-3.5">
         {connected && <span className="font-medium text-foreground">Connected</span>}
-        <Button variant="outline" size="sm" onClick={onOpen}>
-          {actionLabel}
-        </Button>
+        {action}
       </div>
     </li>
   )
@@ -78,9 +71,7 @@ function ConnectionRow({
 export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
   const qc = useQueryClient()
   const [params] = useSearchParams()
-  const [open, setOpen] = useState<Open>(
-    params.get('open') === 'calendar' ? 'calendar' : null,
-  )
+  const [calendarOpen, setCalendarOpen] = useState(params.get('open') === 'calendar')
   const [choice, setChoice] = useState<string | null>(null)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
 
@@ -117,7 +108,7 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
     mutationFn: () => parseResponse(client.admin.calendar.$delete()),
     onSuccess: async () => {
       await refresh()
-      setOpen(null)
+      setCalendarOpen(false)
       toast.success('Calendar disconnected')
     },
   })
@@ -142,10 +133,8 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
         <ConnectionRow
           icon={Phone}
           title="Phone number"
-          description={phone ? 'The number your customers call.' : 'Not set up yet.'}
+          description={phone ? formatPhone(phone) : 'No number is connected yet.'}
           connected={!!phone}
-          onOpen={() => setOpen('phone')}
-          actionLabel="Manage"
         />
         <ConnectionRow
           icon={Calendar}
@@ -158,51 +147,15 @@ export function ConnectionsPanel({ settings }: { settings: AppSettings }) {
                 : 'Connect one so your agent can check times and book.'
           }
           connected={!!connected}
-          onOpen={() => setOpen('calendar')}
-          actionLabel={calendarChosen && !broken ? 'Manage' : 'Connect'}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setCalendarOpen(true)}>
+              {calendarChosen && !broken ? 'Manage' : 'Connect'}
+            </Button>
+          }
         />
       </Section>
 
-      <Sheet open={open === 'phone'} onOpenChange={(v) => !v && setOpen(null)}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Phone number</SheetTitle>
-            <SheetDescription className="tabular-nums">
-              {phone ? formatPhone(phone) : 'Not provisioned yet'}
-            </SheetDescription>
-          </SheetHeader>
-          <div>
-            <SubRow
-              title="Your agent answers this number"
-              description="Every call to this number reaches your agent."
-            >
-              <Switch checked disabled aria-label="Your agent answers this number" />
-            </SubRow>
-            <SubRow
-              title="Transfer to a human"
-              description="Passes a live call to a number you choose."
-            >
-              <Button variant="outline" size="sm" disabled>
-                Not available yet
-              </Button>
-            </SubRow>
-            <SubRow
-              title="Text confirmations"
-              description="Sent after a booking, and the day before."
-            >
-              <Button variant="outline" size="sm" disabled>
-                Not available yet
-              </Button>
-            </SubRow>
-            <p className="mt-4 rounded-lg bg-sunk-1 p-3 text-muted-foreground">
-              Transfer and texts both need the carrier upgrade, and texts also need
-              carrier registration, which takes a few weeks.
-            </p>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet open={open === 'calendar'} onOpenChange={(v) => !v && setOpen(null)}>
+      <Sheet open={calendarOpen} onOpenChange={setCalendarOpen}>
         <SheetContent>
           <SheetHeader>
             <SheetTitle>Google Calendar</SheetTitle>

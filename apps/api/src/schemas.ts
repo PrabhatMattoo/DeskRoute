@@ -42,13 +42,12 @@ export const updateSettingsSchema = z.object({
   agent: agentProfileSchema.partial().optional(),
 });
 
-/** What it takes to answer a phone. Everything else waits on the setup checklist. */
+/** What it takes to hold a call. Everything else waits on the setup checklist. */
 export const onboardingCreateSchema = z.object({
   name: shortText.min(1, "Give the business a name."),
   industry: shortText,
   timezone: ianaTimezone,
   agentProfile: agentProfileSchema,
-  phoneNumber: shortText.min(1, "Choose a number first."),
 });
 
 /** Null settles a question the owner dealt with in person, which the agent never learns. */
@@ -74,10 +73,6 @@ export const callsQuerySchema = z.object({
 
 export const questionsQuerySchema = z.object({
   status: z.enum(["waiting", "answered"]).catch("waiting").default("waiting"),
-});
-
-export const areaCodeQuerySchema = z.object({
-  areaCode: shortText.optional(),
 });
 
 /* What the agent sends during a call. */

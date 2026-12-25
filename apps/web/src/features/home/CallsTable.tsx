@@ -103,7 +103,7 @@ export function CallsTable() {
   if (calls.length === 0) {
     return (
       <p className="py-2 text-muted-foreground">
-        No calls yet. Ring your number and the first one lands here.
+        No calls yet. Press Test Agent, and the first one lands here.
       </p>
     )
   }

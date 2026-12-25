@@ -14,11 +14,10 @@ export function SetupChecklist({ items }: { items: SetupItem[] }) {
     <section className="mb-8">
       <div className="mb-3">
         <h2 className="text-base font-semibold tracking-tight text-foreground">
-          Three things before your agent can book
+          Get your agent ready to book
         </h2>
         <p className="mt-0.5 max-w-[62ch] text-muted-foreground">
-          It is already answering the phone. These are what it needs to put someone in
-          your diary rather than take a message.
+          Without your services and a calendar, it can only take a message.
         </p>
       </div>
 
@@ -96,8 +95,8 @@ export function SetupBanner({
   return (
     <div className="mb-6 flex items-center justify-between gap-5 rounded-xl bg-card p-3.5 pl-4 shadow-control">
       <p className="min-w-0">
-        Your agent is answering, but it cannot book yet —{' '}
-        <span className="text-muted-foreground">still needs {list}.</span>
+        Setup isn't finished.{' '}
+        <span className="text-muted-foreground">Your agent still needs {list}.</span>
       </p>
       <div className="flex shrink-0 items-center gap-2">
         <Button

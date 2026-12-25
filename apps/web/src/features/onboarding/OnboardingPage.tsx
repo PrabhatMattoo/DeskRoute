@@ -14,13 +14,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { IndustryPicker } from './IndustryPicker'
-import { NumberSearch } from './NumberSearch'
 
 /** Every zone the platform knows. The backend validates against the same list. */
 const TIMEZONES: string[] = Intl.supportedValuesOf('timeZone')
 
-/** A name, a number and a timezone answer a call. Services, hours and the
- *  calendar book on it, and live on Home's setup checklist. */
+/** What the agent needs to hold a call. Services, hours and the calendar are what
+ *  it books on, and live on Home's setup checklist. */
 export function OnboardingPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -30,9 +29,8 @@ export function OnboardingPage() {
   const [timezone, setTimezone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
   )
-  const [phoneNumber, setPhoneNumber] = useState<string | null>(null)
 
-  const ready = name.trim().length > 0 && industry.trim().length > 0 && !!phoneNumber
+  const ready = name.trim().length > 0 && industry.trim().length > 0
 
   const finish = useMutation({
     mutationFn: () =>
@@ -42,7 +40,6 @@ export function OnboardingPage() {
             name: name.trim(),
             industry: industry.trim(),
             timezone,
-            phoneNumber: phoneNumber!,
             agentProfile: {
               name: 'Your agent',
               greeting: `Thanks for calling ${name.trim()}. How can I help?`,
@@ -68,16 +65,12 @@ export function OnboardingPage() {
             Set up your receptionist
           </h1>
           <p className="mt-1 text-md text-muted-foreground">
-            Two things, and your number starts being answered. Everything else can wait
+            Tell your agent about your business, then talk to it. Everything else can wait
             until you have heard it work.
           </p>
         </div>
 
-        <section className="flex flex-col gap-6">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Your business
-          </h2>
-
+        <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="biz-name" className="font-medium text-foreground">
               Business name
@@ -121,29 +114,16 @@ export function OnboardingPage() {
               </SelectContent>
             </Select>
           </div>
-        </section>
-
-        <div className="h-px bg-border" />
-
-        <section className="flex flex-col gap-4">
-          <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Your number
-          </h2>
-          <NumberSearch selected={phoneNumber} onSelect={setPhoneNumber} />
-        </section>
-
-        <div className="flex items-center gap-3 pb-6">
-          <Button
-            size="lg"
-            disabled={!ready || finish.isPending}
-            onClick={() => finish.mutate()}
-          >
-            {finish.isPending ? 'Setting up…' : 'Finish setup'}
-          </Button>
-          <span className="text-muted-foreground">
-            Nothing is bought until you press this.
-          </span>
         </div>
+
+        <Button
+          size="lg"
+          className="self-start"
+          disabled={!ready || finish.isPending}
+          onClick={() => finish.mutate()}
+        >
+          {finish.isPending ? 'Setting up…' : 'Finish setup'}
+        </Button>
       </div>
     </div>
   )
