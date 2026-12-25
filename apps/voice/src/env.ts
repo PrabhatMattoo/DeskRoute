@@ -1,4 +1,4 @@
-/** Reads `process.env` only. In development Node loads the `.env` file beside this app into it. */
+/** Reads `process.env` only. In development Node loads the `.env` file in the project root into it. */
 import { z } from "zod";
 
 const envSchema = z
