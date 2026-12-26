@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { authClient } from '@/lib/auth-client'
 import { sessionQuery } from '@/lib/queries'
-import { Section, Row } from './SettingsList'
+import { Section, Row } from '@/components/ui/settings-list'
 import { SaveBar } from './SaveBar'
 
 export function AccountPanel() {

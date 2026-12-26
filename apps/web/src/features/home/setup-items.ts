@@ -44,7 +44,7 @@ export function setupItems(
         'Your agent reads it before offering a time, and writes the booking into it.',
       minutes: '1 min',
       action: 'Connect',
-      to: '/settings?tab=connections',
+      to: '/integrations/google-calendar',
       done: settings.business.calendarChosen && !calendar?.broken,
     },
   ]

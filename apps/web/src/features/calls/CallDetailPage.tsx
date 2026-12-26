@@ -1,9 +1,9 @@
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft } from 'lucide-react'
 import type { CallDetail } from '@/lib/api-types'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { BackLink } from '@/layout/BackLink'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { keys, fetchers } from '@/lib/queries'
@@ -51,13 +51,7 @@ export function CallDetailPage() {
 
   return (
     <PageContainer>
-      <Link
-        to="/"
-        className="mb-5 inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ChevronLeft className="size-4" />
-        All calls
-      </Link>
+      <BackLink to="/">All calls</BackLink>
 
       <PageHeader
         className="mb-5"

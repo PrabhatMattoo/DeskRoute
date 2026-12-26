@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import type { AgentProfile, AppSettings } from '@/lib/api-types'
-import { Section, Row } from './SettingsList'
+import { Section, Row } from '@/components/ui/settings-list'
 import { SaveBar } from './SaveBar'
 import { useServerSeed } from './useServerSeed'
 

@@ -4,6 +4,7 @@ import {
   Home,
   AlertCircle,
   Calendar,
+  Plug,
   Settings as SettingsIcon,
   CircleCheck,
   LogOut,
@@ -41,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/escalations', label: 'Escalations', icon: AlertCircle },
   { to: '/appointments', label: 'Appointments', icon: Calendar },
+  { to: '/integrations', label: 'Integrations', icon: Plug },
 ]
 
 function isPathActive(pathname: string, item: NavItem): boolean {

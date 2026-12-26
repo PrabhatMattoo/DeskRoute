@@ -21,7 +21,7 @@ import type {
   TimeInterval,
   Weekday,
 } from '@/lib/api-types'
-import { Section, Row, SubRow } from './SettingsList'
+import { Section, Row, SubRow } from '@/components/ui/settings-list'
 import { useServerSeed } from './useServerSeed'
 import { SaveBar } from './SaveBar'
 

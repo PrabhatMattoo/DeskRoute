@@ -6,19 +6,16 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
+import { Section, Row } from '@/components/ui/settings-list'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useAgentZone } from '@/hooks/useAgentZone'
+import { BackLink } from '@/layout/BackLink'
+import { PageContainer } from '@/layout/PageContainer'
+import { PageHeader } from '@/layout/PageHeader'
 import type { AppSettings } from '@/lib/api-types'
 import { client } from '@/lib/client'
 import { formatDateTime, formatPhone } from '@/lib/formatters'
 import { fetchers, keys } from '@/lib/queries'
-import { SubRow } from './SettingsList'
 
 const CHECK_AGAIN_MS = 3000
 
@@ -44,32 +41,33 @@ function NewNumber() {
   const save = useSaveNumber()
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        save.mutate({ number, forwardedFrom: null })
-      }}
+    <Row
+      stacked
+      htmlFor="phone-number"
+      title="Number"
+      description="From Twilio, Telnyx or another provider"
     >
-      <SubRow
-        stacked
-        htmlFor="phone-number"
-        title="Number"
-        description="From Twilio, Telnyx or another provider"
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ number, forwardedFrom: null })
+        }}
       >
         <Input
           id="phone-number"
           type="tel"
           autoComplete="off"
           placeholder="+1 503 555 0142"
-          className="w-full"
+          className="max-w-field-lg flex-1"
           value={number}
           onChange={(e) => setNumber(e.target.value)}
         />
-      </SubRow>
-      <Button type="submit" className="mt-3" disabled={!number.trim() || save.isPending}>
-        {save.isPending ? 'Adding' : 'Add number'}
-      </Button>
-    </form>
+        <Button type="submit" disabled={!number.trim() || save.isPending}>
+          {save.isPending ? 'Adding' : 'Add number'}
+        </Button>
+      </form>
+    </Row>
   )
 }
 
@@ -81,7 +79,7 @@ function SipAddress({ address }: { address: string }) {
     )
 
   return (
-    <SubRow stacked title="SIP address" description="Where your provider sends calls">
+    <Row stacked title="SIP address" description="Where your provider sends calls">
       <div className="flex items-center gap-1 rounded-lg bg-sunk-1 py-1 pr-1 pl-2.5">
         <code className="min-w-0 flex-1 break-all text-foreground">{address}</code>
         <Button
@@ -93,7 +91,7 @@ function SipAddress({ address }: { address: string }) {
           <Copy />
         </Button>
       </div>
-    </SubRow>
+    </Row>
   )
 }
 
@@ -103,49 +101,43 @@ function ExistingNumber({ line }: { line: Line }) {
   const isUnchanged = withoutSpacing(written) === (line.forwardedFrom ?? '')
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        save.mutate({ number: line.number, forwardedFrom: written.trim() || null })
-      }}
+    <Row
+      stacked
+      htmlFor="existing-number"
+      title="Forwarded number"
+      description="Your existing number, if its calls are forwarded here"
     >
-      <SubRow
-        stacked
-        htmlFor="existing-number"
-        title="Forwarded number"
-        description="Your existing number, if its calls are forwarded here"
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate({ number: line.number, forwardedFrom: written.trim() || null })
+        }}
       >
-        <div className="flex gap-2">
-          <Input
-            id="existing-number"
-            type="tel"
-            autoComplete="off"
-            placeholder="Optional"
-            className="flex-1"
-            value={written}
-            onChange={(e) => setWritten(e.target.value)}
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={isUnchanged || save.isPending}
-          >
-            {save.isPending ? 'Saving' : 'Save'}
-          </Button>
-        </div>
-      </SubRow>
-    </form>
+        <Input
+          id="existing-number"
+          type="tel"
+          autoComplete="off"
+          placeholder="Optional"
+          className="max-w-field-lg flex-1"
+          value={written}
+          onChange={(e) => setWritten(e.target.value)}
+        />
+        <Button type="submit" variant="outline" disabled={isUnchanged || save.isPending}>
+          {save.isPending ? 'Saving' : 'Save'}
+        </Button>
+      </form>
+    </Row>
   )
 }
 
-function RemoveNumber({ onRemoved }: { onRemoved: () => void }) {
+function RemoveNumber() {
   const qc = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const remove = useMutation({
     mutationFn: () => parseResponse(client.admin['phone-number'].$delete()),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.settings })
-      onRemoved()
       toast.success('Number removed')
     },
   })
@@ -155,7 +147,6 @@ function RemoveNumber({ onRemoved }: { onRemoved: () => void }) {
       <Button variant="destructive" onClick={() => setConfirming(true)}>
         Remove number
       </Button>
-      {/* Inside the drawer, so Escape closes the confirmation and leaves the drawer. */}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -171,61 +162,55 @@ function RemoveNumber({ onRemoved }: { onRemoved: () => void }) {
   )
 }
 
-export function PhoneNumberDrawer({
-  settings,
-  open,
-  onOpenChange,
-}: {
-  settings: AppSettings
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
+export function PhoneNumberPage() {
   const zone = useAgentZone()
-  const line = settings.business.phoneNumber
-  const { sipAddress } = settings
-  const isWaiting = line !== null && !line.lastCallAt
-  // Nothing tells the browser that a call has arrived, so it asks while the owner watches.
-  useQuery({
+  const { data: settings } = useQuery({
     queryKey: keys.settings,
     queryFn: fetchers.settings,
-    refetchInterval: open && isWaiting ? CHECK_AGAIN_MS : false,
+    // Nothing tells the browser that a call has arrived, so it asks while the owner watches.
+    refetchInterval: ({ state }) => {
+      const waiting = state.data?.business.phoneNumber
+      return waiting && !waiting.lastCallAt ? CHECK_AGAIN_MS : false
+    },
   })
+  const line = settings?.business.phoneNumber
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle className="tabular-nums">
-            {line ? formatPhone(line.number) : 'Phone number'}
-          </SheetTitle>
-          <SheetDescription role="status">
+    <PageContainer size="form">
+      <BackLink to="/integrations">Integrations</BackLink>
+      <PageHeader
+        title={line ? formatPhone(line.number) : 'Phone number'}
+        description={
+          <span role="status">
             {!line
               ? 'Where customers reach your agent'
               : line.lastCallAt
                 ? `Connected · Last call ${formatDateTime(line.lastCallAt, zone)}`
                 : 'Setup pending · Call the number to finish'}
-          </SheetDescription>
-        </SheetHeader>
+          </span>
+        }
+      />
 
-        {!sipAddress ? (
-          <p className="text-muted-foreground">
-            Phone calls aren't available on this server yet. Ask whoever runs it to turn
-            them on.
-          </p>
-        ) : !line ? (
+      {!settings ? (
+        <Skeleton className="h-28 w-full rounded-xl" />
+      ) : !settings.sipAddress ? (
+        <p className="text-muted-foreground">
+          Phone calls aren't available on this server yet. Ask whoever runs it to turn
+          them on.
+        </p>
+      ) : !line ? (
+        <Section title="Connection">
           <NewNumber />
-        ) : (
-          <>
-            <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
-              <SipAddress address={sipAddress} />
-              <ExistingNumber line={line} />
-            </div>
-            <div className="border-t border-border pt-4">
-              <RemoveNumber onRemoved={() => onOpenChange(false)} />
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+        </Section>
+      ) : (
+        <>
+          <Section title="Connection">
+            <SipAddress address={settings.sipAddress} />
+            <ExistingNumber line={line} />
+          </Section>
+          <RemoveNumber />
+        </>
+      )}
+    </PageContainer>
   )
 }

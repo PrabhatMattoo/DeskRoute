@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 
 /** One reading measure for every explanatory line. A line needing more than this
  *  needs fewer words. */
-export const MEASURE = 'max-w-[62ch]'
+const MEASURE = 'max-w-[62ch]'
 
 interface SectionProps {
   title: string

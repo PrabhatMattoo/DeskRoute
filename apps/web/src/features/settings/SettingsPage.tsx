@@ -8,14 +8,12 @@ import { keys, fetchers } from '@/lib/queries'
 import { BusinessPanel } from './BusinessPanel'
 import { HoursPanel } from './HoursPanel'
 import { AgentPanel } from './AgentPanel'
-import { ConnectionsPanel } from './ConnectionsPanel'
 import { AccountPanel } from './AccountPanel'
 
 const PANELS = [
   { id: 'business', label: 'Business' },
   { id: 'hours', label: 'Hours' },
   { id: 'agent', label: 'Agent' },
-  { id: 'connections', label: 'Connections' },
   { id: 'account', label: 'Account' },
 ] as const
 
@@ -45,7 +43,7 @@ export function SettingsPage() {
     <PageContainer size="form">
       <PageHeader
         title="Settings"
-        description="How your agent introduces the business, when it offers times, and where it writes bookings."
+        description="Your business, when it's open, and what your agent says."
       />
 
       <FilterPills
@@ -68,10 +66,8 @@ export function SettingsPage() {
         <BusinessPanel settings={settings} />
       ) : panel === 'hours' ? (
         <HoursPanel settings={settings} />
-      ) : panel === 'agent' ? (
-        <AgentPanel settings={settings} />
       ) : (
-        <ConnectionsPanel settings={settings} />
+        <AgentPanel settings={settings} />
       )}
     </PageContainer>
   )

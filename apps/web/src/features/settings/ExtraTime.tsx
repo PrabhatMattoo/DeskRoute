@@ -2,7 +2,7 @@ import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NumberField } from '@/components/ui/number-field'
 import { UNIT } from '@/lib/formatters'
-import { SubRow } from './SettingsList'
+import { SubRow } from '@/components/ui/settings-list'
 
 interface ExtraTimeProps {
   before: number

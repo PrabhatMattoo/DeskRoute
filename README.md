@@ -50,7 +50,7 @@ cp .env.example .env
 
 Copy the project's URL, API key and secret into `.env`.
 
-To answer phone calls, copy the **SIP URI** from the project's settings into `LIVEKIT_SIP_URI` as well. Once DeskRoute is running, add your number under **Settings → Connections**, and give your phone provider the SIP address it shows.
+To answer phone calls, copy the **SIP URI** from the project's settings into `LIVEKIT_SIP_URI` as well. Once DeskRoute is running, add your number under **Integrations → Phone number**, and give your phone provider the SIP address it shows.
 
 ### 3. Set up Google
 
@@ -70,7 +70,7 @@ pnpm dev
 
 This starts Postgres, the API, the agent and the dashboard. Open http://localhost:5173 and create your account. The first person to sign up owns the install, and sign-up closes behind them.
 
-Set up your business, connect your calendar in Settings, and press **Test Agent** to talk to it. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
+Set up your business, connect your calendar under **Integrations**, and press **Test Agent** to talk to it. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
 
 If you lose your password, `pnpm reset-password` sets a new one.
 

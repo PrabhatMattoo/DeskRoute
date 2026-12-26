@@ -89,6 +89,30 @@ export const router = createBrowserRouter([
                     },
                   },
                   {
+                    path: '/integrations',
+                    lazy: {
+                      Component: async () =>
+                        (await import('@/features/integrations/IntegrationsPage'))
+                          .IntegrationsPage,
+                    },
+                  },
+                  {
+                    path: '/integrations/google-calendar',
+                    lazy: {
+                      Component: async () =>
+                        (await import('@/features/integrations/GoogleCalendarPage'))
+                          .GoogleCalendarPage,
+                    },
+                  },
+                  {
+                    path: '/integrations/phone-number',
+                    lazy: {
+                      Component: async () =>
+                        (await import('@/features/integrations/PhoneNumberPage'))
+                          .PhoneNumberPage,
+                    },
+                  },
+                  {
                     path: '/settings',
                     lazy: {
                       Component: async () =>
