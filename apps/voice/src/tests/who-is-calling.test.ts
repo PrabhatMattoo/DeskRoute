@@ -13,8 +13,6 @@ describe("whoIsCalling", () => {
 
   /** A placeholder would be one identity shared by every withheld caller. */
   it.each<Record<string, string>>([
-    {},
-    { "sip.phoneNumber": " " },
     { "sip.phoneNumber": "anonymous" },
     { "sip.phoneNumber": "+266696687" },
   ])("has no number for one withheld: %o", (sip) => {

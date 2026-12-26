@@ -4,8 +4,8 @@ import { db } from "../db/client.ts";
 import { appointments } from "../db/schema.ts";
 import { chooseCalendar, getBusinessById } from "../repositories/businesses.ts";
 import { makeOpenBusiness } from "./helpers/calls.ts";
-import { stopClock } from "./helpers/clock.ts";
-import { makeAppointment } from "./helpers/factories.ts";
+import { stopClock, TEN_TO_ELEVEN } from "./helpers/clock.ts";
+import { makeAppointment, makeCalendarAppointment } from "./helpers/factories.ts";
 import { BOOKINGS, fakeGoogle, OTHER_CALENDAR } from "./helpers/fake-google.ts";
 import { runJobs } from "./helpers/jobs.ts";
 
@@ -13,30 +13,16 @@ stopClock();
 
 const at = (time: string) => new Date(`2026-10-08T${time}:00.000Z`);
 
-/** Ten to eleven, with a quarter of an hour of cleanup after it. */
-const TEN_TO_ELEVEN = {
-  startTime: at("14:00"),
-  endTime: at("15:00"),
-  blockStart: at("14:00"),
-  blockEnd: at("15:15"),
-};
-
 const rows = () => db.select().from(appointments).orderBy(appointments.createdAt);
 
 /** An appointment that is in Google, with the calendar looked at once since. */
 async function bookedAndSynced(overrides: Parameters<typeof makeAppointment>[1] = {}) {
   const google = fakeGoogle();
   const { business } = await makeOpenBusiness();
-  const { id, startTime, endTime, blockStart, blockEnd } = await makeAppointment(
-    business.id,
-    { ...TEN_TO_ELEVEN, ...overrides },
-  );
-  const eventId = id.replaceAll("-", "");
-  google.add(
-    eventId,
-    (blockStart ?? startTime)!.toISOString(),
-    (blockEnd ?? endTime)!.toISOString(),
-  );
+  const { id, eventId } = await makeCalendarAppointment(google, business.id, {
+    ...TEN_TO_ELEVEN,
+    ...overrides,
+  });
   await syncCalendars();
   return { google, business, id, eventId };
 }

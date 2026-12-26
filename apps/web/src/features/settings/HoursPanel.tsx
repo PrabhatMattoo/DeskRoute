@@ -23,7 +23,8 @@ import type {
 } from '@/lib/api-types'
 import { Section, Row, SubRow } from '@/components/ui/settings-list'
 import { useServerSeed } from './useServerSeed'
-import { SaveBar } from './SaveBar'
+import { SaveBar } from '@/components/ui/save-bar'
+import { SettingsPage } from './SettingsPage'
 
 const DAYS: { day: Weekday; label: string }[] = [
   { day: 'mon', label: 'Monday' },
@@ -56,6 +57,10 @@ function intervalProblem(intervals: TimeInterval[]): string | null {
   return null
 }
 
+/** A phone opens its own time picker from anywhere in the field, so the icon only takes room there. */
+const TIME_FIELD =
+  'w-field-sm min-w-0 max-md:[&::-webkit-calendar-picker-indicator]:hidden'
+
 function Interval({
   interval,
   onChange,
@@ -66,12 +71,12 @@ function Interval({
   onRemove: () => void
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex max-w-full items-center gap-2">
       <Input
         type="time"
         value={interval.start}
         onChange={(e) => onChange({ start: e.target.value })}
-        className="w-field-sm"
+        className={TIME_FIELD}
         aria-label="Opens at"
       />
       <span className="text-muted-foreground">to</span>
@@ -79,7 +84,7 @@ function Interval({
         type="time"
         value={interval.end}
         onChange={(e) => onChange({ end: e.target.value })}
-        className="w-field-sm"
+        className={TIME_FIELD}
         aria-label="Closes at"
       />
       <Button
@@ -182,11 +187,8 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
   }
 
   return (
-    <div>
-      <Section
-        title="Opening hours"
-        lede="Your agent only offers times inside these hours."
-      >
+    <SettingsPage title="Hours and booking" description="When your agent can book">
+      <Section title="Opening hours">
         {DAYS.map(({ day, label }, dayIndex) => {
           const intervals = hours.weekly[day]
           const open = intervals.length > 0
@@ -194,7 +196,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
           return (
             <li
               key={day}
-              className="flex items-start justify-between gap-5 border-t border-border/60 p-4 first:border-t-0"
+              className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3 mx-4 border-t border-border py-4 first:border-t-0"
             >
               <div className="flex min-w-0 items-center gap-3 pt-1">
                 <Switch
@@ -207,7 +209,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
                 <span className="font-medium text-foreground">{label}</span>
               </div>
 
-              <div className="flex shrink-0 flex-col items-end gap-2">
+              <div className="ml-auto flex min-w-0 flex-col items-end gap-2">
                 {!open ? (
                   <span className="pt-1.5 text-muted-foreground">Closed</span>
                 ) : (
@@ -253,7 +255,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
 
       <Section
         title="Holidays"
-        lede="Days that replace your weekly hours."
+        lede="These days replace your weekly hours"
         action={
           <Button
             variant="outline"
@@ -295,18 +297,13 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
           onOpenChange={(v) => !v && closeDrawer()}
           onClosed={clearDraft}
           title={draft.index === null ? 'New date' : draft.value.label || 'Holiday'}
-          description="This day replaces your weekly hours."
           saveLabel="Done"
           saveDisabled={!draft.value.date || !!intervalProblem(draft.value.intervals)}
           onSave={commit}
           onRemove={draft.index === null ? undefined : removeDraft}
           removeLabel="Remove date"
         >
-          <SubRow
-            title="Date"
-            description="The date these hours replace."
-            htmlFor="hol-date"
-          >
+          <SubRow title="Date" htmlFor="hol-date">
             <DatePicker
               id="hol-date"
               value={draft.value.date}
@@ -314,7 +311,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
               className="w-field-md"
             />
           </SubRow>
-          <SubRow title="Reason" description="A label only you see." htmlFor="hol-reason">
+          <SubRow title="Reason" description="Only you see it" htmlFor="hol-reason">
             <Input
               id="hol-reason"
               className="w-field-md"
@@ -322,17 +319,17 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
               onChange={(e) => patch({ label: e.target.value })}
             />
           </SubRow>
-          <SubRow title="Open at all" description="Off means closed all day.">
+          <SubRow title="Open">
             <Switch
               checked={draft.value.intervals.length > 0}
               onCheckedChange={(on) =>
                 patch({ intervals: on ? [{ start: '09:00', end: '17:00' }] : [] })
               }
-              aria-label="Open at all"
+              aria-label="Open"
             />
           </SubRow>
           {draft.value.intervals.map((interval, j) => (
-            <SubRow key={j} title="Open between" description="The hours this date uses.">
+            <SubRow key={j} title="Hours">
               <Interval
                 interval={interval}
                 onChange={(next) =>
@@ -358,15 +355,8 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
         </RecordDrawer>
       )}
 
-      <Section
-        title="Booking window"
-        lede="How near and how far ahead a caller may book."
-      >
-        <Row
-          title="Earliest a caller can book"
-          description="Your agent leaves you at least this much warning."
-          htmlFor="min-notice"
-        >
+      <Section title="Booking window">
+        <Row title="Minimum notice" htmlFor="min-notice">
           <NumberField
             id="min-notice"
             label="Minimum notice in minutes"
@@ -377,11 +367,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
             }
           />
         </Row>
-        <Row
-          title="Furthest a caller can book"
-          description="Your agent offers no date beyond this many days."
-          htmlFor="max-advance"
-        >
+        <Row title="Days ahead" htmlFor="max-advance">
           <NumberField
             id="max-advance"
             label="Furthest ahead in days"
@@ -402,6 +388,6 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
           resetDraft()
         }}
       />
-    </div>
+    </SettingsPage>
   )
 }

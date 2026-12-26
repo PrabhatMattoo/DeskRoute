@@ -11,7 +11,7 @@ import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatTime } from '@/lib/formatters'
 import { groupByDay } from '@/lib/group-by-day'
-import { SearchBox } from './SearchBox'
+import { SearchBox } from '@/components/ui/search-box'
 
 function columns(zone: string | undefined): Column<QuestionItem>[] {
   return [
@@ -28,13 +28,13 @@ function columns(zone: string | undefined): Column<QuestionItem>[] {
     {
       key: 'question',
       header: 'Question',
-      width: 'minmax(0,1fr)',
+      width: 'minmax(0,5fr)',
       cell: (e) => e.question,
     },
     {
       key: 'caller',
       header: 'Caller',
-      width: '188px',
+      width: 'minmax(0,4fr)',
       hideUnder: 'sm',
       cell: (e) => (
         <span className="truncate text-muted-foreground tabular-nums">
@@ -85,8 +85,8 @@ export function WaitingTab() {
       {count === 0 ? (
         <EmptyState
           icon={AlertCircle}
-          title="Nothing waiting on you"
-          description="A question your agent can't answer waits here for your answer."
+          title="Nothing waiting"
+          description="New questions from callers land here."
         />
       ) : groups.length === 0 ? (
         <p className="py-2 text-muted-foreground">Nothing matches that.</p>

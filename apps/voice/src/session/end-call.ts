@@ -18,7 +18,7 @@ function outcomeOf(
 
 /** The transcript is saved first, so a summary that hangs or fails costs only the summary. */
 export async function endCall(
-  call: Pick<Call, "wasBooked" | "leftQuestion" | "apiAfterCall" | "log">,
+  call: Pick<Call, "wasBooked" | "leftQuestion" | "models" | "apiAfterCall" | "log">,
   history: llm.ChatContext,
   reason: voice.CloseEvent["reason"] | null,
   summarize: typeof generateCallSummary = generateCallSummary,
@@ -34,7 +34,7 @@ export async function endCall(
   }
 
   try {
-    const summary = await summarize(transcript);
+    const summary = await summarize(transcript, call.models.languageModel);
     if (summary) await parseResponse(api.summary.$put({ json: { summary } }));
   } catch (err) {
     call.log.error({ err }, "Could not save the summary");

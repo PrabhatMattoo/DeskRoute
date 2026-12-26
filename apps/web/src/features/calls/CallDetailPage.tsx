@@ -3,13 +3,17 @@ import { useQuery } from '@tanstack/react-query'
 import type { CallDetail } from '@/lib/api-types'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { BackLink } from '@/layout/BackLink'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
-import { callOutcomeConfig } from '@/lib/status-config'
-import { formatPhone, formatDateTime, formatDuration } from '@/lib/formatters'
+import { callOutcomeConfig, withoutSummary } from '@/lib/status-config'
+import {
+  formatCaller,
+  formatPhone,
+  formatDateTime,
+  formatDuration,
+} from '@/lib/formatters'
 import AudioPlayer from './AudioPlayer'
 
 /** A labelled fact in the header strip. */
@@ -24,6 +28,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
+function Heading({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mt-8 mb-2 text-base font-semibold tracking-tight text-foreground">
+      {children}
+    </h2>
+  )
+}
+
 /** A call is a record with a URL, so it gets a page rather than a drawer. */
 export function CallDetailPage() {
   const { id = '' } = useParams()
@@ -35,11 +47,12 @@ export function CallDetailPage() {
     enabled: !!id,
   })
 
+  const trail = { to: '/calls', parent: 'Calls' }
+
   if (isLoading || !call) {
     return (
-      <PageContainer>
-        <Skeleton className="h-5 w-28" />
-        <Skeleton className="mt-6 h-7 w-64" />
+      <PageContainer trail={trail}>
+        <Skeleton className="h-7 w-64" />
         <Skeleton className="mt-4 h-16 w-full rounded-xl" />
         <Skeleton className="mt-6 h-14 w-full rounded-xl" />
         <Skeleton className="mt-8 h-52 w-full" />
@@ -47,35 +60,38 @@ export function CallDetailPage() {
     )
   }
 
+  const name = call.isTest
+    ? 'Your own test'
+    : (call.callerName ?? formatCaller(null, call.callerPhone))
   const length = formatDuration(call.startedAt, call.endedAt)
 
   return (
-    <PageContainer>
-      <BackLink to="/">All calls</BackLink>
+    <PageContainer trail={{ ...trail, name }}>
+      <PageHeader title={name} description={formatDateTime(call.startedAt, zone)} />
 
-      <PageHeader
-        className="mb-5"
-        title={call.summary || 'This call was too short to summarise'}
-        actions={<StatusBadge value={call.outcome} config={callOutcomeConfig} />}
-      />
-
-      <dl className="mb-7 grid grid-cols-3 gap-x-6 gap-y-4 rounded-xl bg-card p-4 shadow-control">
-        <Fact label="Caller ID">
-          {call.isTest
-            ? 'Your own test'
-            : call.callerPhone
-              ? formatPhone(call.callerPhone)
-              : 'No caller ID'}
+      <dl
+        data-ground="card"
+        className="mb-7 grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl bg-card p-4 shadow-control @md:grid-cols-4"
+      >
+        <Fact label="Caller">{call.callerName ?? 'Unknown'}</Fact>
+        <Fact label="Number">
+          {call.callerPhone ? formatPhone(call.callerPhone) : 'No caller ID'}
         </Fact>
-        <Fact label="When">{formatDateTime(call.startedAt, zone)}</Fact>
         <Fact label="Length">
           {length ?? (call.outcome ? 'Unknown' : 'Still running')}
         </Fact>
+        <Fact label="Outcome">
+          <StatusBadge value={call.outcome} config={callOutcomeConfig} />
+        </Fact>
       </dl>
 
+      <Heading>Summary</Heading>
+      <p className="leading-relaxed">{call.summary || withoutSummary(call.outcome)}</p>
+
+      <Heading>Recording</Heading>
       <AudioPlayer callId={id} hasRecording={!!call.recordingKey} />
 
-      <h2 className="mt-8 mb-2 font-medium text-foreground">Transcript</h2>
+      <Heading>Transcript</Heading>
       <div className="border-t border-border">
         {call.transcript?.length ? (
           call.transcript.map((entry, i) => (

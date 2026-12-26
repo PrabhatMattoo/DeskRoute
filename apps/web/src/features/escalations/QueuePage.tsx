@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageContainer } from '@/layout/PageContainer'
+import { PageHeader } from '@/layout/PageHeader'
 import { EmptyState } from '@/layout/EmptyState'
 import { client } from '@/lib/client'
 import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatDateTime } from '@/lib/formatters'
 import { useRefreshQuestions } from './useRefreshQuestions'
+
+const TRAIL = { to: '/escalations', parent: 'Escalations', name: 'Answer the queue' }
 
 /** One question at a time, with a way through the ones still waiting. */
 export function QueuePage() {
@@ -69,9 +72,8 @@ export function QueuePage() {
 
   if (waiting.isLoading) {
     return (
-      <PageContainer>
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="mt-4 h-8 w-96" />
+      <PageContainer size="form" trail={TRAIL}>
+        <Skeleton className="h-8 w-96" />
         <Skeleton className="mt-6 h-28 w-full" />
       </PageContainer>
     )
@@ -79,11 +81,11 @@ export function QueuePage() {
 
   if (!current) {
     return (
-      <PageContainer className="flex flex-1 flex-col">
+      <PageContainer className="flex flex-1 flex-col" trail={TRAIL}>
         <EmptyState
           icon={Inbox}
-          title="Nothing waiting on you"
-          description="Every caller question has an answer. New ones land here."
+          title="Nothing waiting"
+          description="New questions from callers land here."
           action={
             <Button
               variant="outline"
@@ -99,94 +101,83 @@ export function QueuePage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3.5">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-base font-semibold tracking-tight text-foreground">
-            Answer the queue
-          </h1>
-          <span className="text-muted-foreground tabular-nums">
-            {index + 1} of {queue.length}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Previous question"
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Next question"
-            disabled={index >= queue.length - 1}
-            onClick={() => goTo(index + 1)}
-          >
-            <ChevronRight />
-          </Button>
-          <Link to="/escalations" className="ml-1 text-primary hover:underline">
-            All waiting
-          </Link>
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-narrow px-6 py-9">
-        <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground tabular-nums">
-          <span>{formatDateTime(current.createdAt, zone)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{formatCaller(current.callerName, current.callerPhone)}</span>
-          {current.callId && (
-            <>
-              <span aria-hidden="true">·</span>
-              <Link
-                to={`/calls/${current.callId}`}
-                className="text-primary hover:underline"
-              >
-                hear the call
-              </Link>
-            </>
-          )}
-        </p>
-
-        <h2 className="mt-2.5 text-xl leading-tight font-semibold tracking-tight text-foreground">
-          {current.question}
-        </h2>
-
-        <div className="mt-7">
-          <label htmlFor="answer" className="block font-medium text-foreground">
-            Your answer
-          </label>
-          <p className="mt-0.5 mb-2 text-muted-foreground">
-            Your agent says this to the next caller who asks.
-          </p>
-          <Textarea
-            id="answer"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            placeholder="Write the answer the way you would say it aloud."
-            className="min-h-28 resize-none"
-          />
-          <div className="mt-3.5 flex items-center gap-3">
+    <PageContainer size="form" trail={TRAIL}>
+      <PageHeader
+        title={TRAIL.name}
+        actions={
+          <div className="flex items-center gap-2">
+            <span className="mr-1 text-muted-foreground tabular-nums">
+              {index + 1} of {queue.length}
+            </span>
             <Button
-              onClick={() => resolve.mutate(answer)}
-              disabled={!answer.trim() || resolve.isPending}
+              variant="outline"
+              size="icon"
+              aria-label="Previous question"
+              disabled={index === 0}
+              onClick={() => goTo(index - 1)}
             >
-              {resolve.isPending ? 'Saving' : 'Save and next'}
+              <ChevronLeft />
             </Button>
             <Button
               variant="outline"
-              onClick={() => goTo(index + 1)}
+              size="icon"
+              aria-label="Next question"
               disabled={index >= queue.length - 1}
+              onClick={() => goTo(index + 1)}
             >
-              Skip
+              <ChevronRight />
             </Button>
           </div>
+        }
+      />
+
+      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground tabular-nums">
+        <span>{formatDateTime(current.createdAt, zone)}</span>
+        <span aria-hidden="true">·</span>
+        <span>{formatCaller(current.callerName, current.callerPhone)}</span>
+        {current.callId && (
+          <>
+            <span aria-hidden="true">·</span>
+            <Link
+              to={`/calls/${current.callId}`}
+              className="text-primary hover:underline"
+            >
+              Hear the call
+            </Link>
+          </>
+        )}
+      </p>
+
+      <h2 className="mt-2.5 text-lg leading-tight font-semibold tracking-tight text-foreground">
+        {current.question}
+      </h2>
+
+      <div className="mt-7">
+        <label htmlFor="answer" className="block font-medium text-foreground">
+          Your answer
+        </label>
+        <Textarea
+          id="answer"
+          value={answer}
+          onChange={(e) => setAnswer(e.target.value)}
+          className="mt-2 min-h-28 resize-none"
+        />
+        <div className="mt-3.5 flex items-center gap-3">
+          <Button
+            onClick={() => resolve.mutate(answer)}
+            disabled={!answer.trim() || resolve.isPending}
+          >
+            {resolve.isPending ? 'Saving' : 'Save and next'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => goTo(index + 1)}
+            disabled={index >= queue.length - 1}
+          >
+            Skip
+          </Button>
         </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }

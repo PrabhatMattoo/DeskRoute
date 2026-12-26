@@ -3,11 +3,11 @@ import type { CallListItem } from '@/lib/api-types'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { DataList, type Column } from '@/components/ui/data-list'
-import { useCallsQuery } from '@/hooks/useCallsQuery'
+import { useCallsQuery, type CallFilters } from '@/hooks/useCallsQuery'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import { formatCaller, formatTime, formatDuration } from '@/lib/formatters'
 import { groupByDay } from '@/lib/group-by-day'
-import { callOutcomeConfig } from '@/lib/status-config'
+import { callOutcomeConfig, withoutSummary } from '@/lib/status-config'
 
 /** The group carries the date, so the column carries only the time. */
 function columns(zone: string | undefined): Column<CallListItem>[] {
@@ -25,12 +25,12 @@ function columns(zone: string | undefined): Column<CallListItem>[] {
     {
       key: 'summary',
       header: 'Summary',
-      width: 'minmax(0,1fr)',
+      width: 'minmax(0,5fr)',
       cell: (c) => (
         <>
           {c.isTest && <span className="text-muted-foreground">Test: </span>}
           {c.summary || (
-            <span className="text-muted-foreground">Hung up during the greeting</span>
+            <span className="text-muted-foreground">{withoutSummary(c.outcome)}</span>
           )}
         </>
       ),
@@ -38,7 +38,7 @@ function columns(zone: string | undefined): Column<CallListItem>[] {
     {
       key: 'caller',
       header: 'Caller',
-      width: '188px',
+      width: 'minmax(0,4fr)',
       hideUnder: 'sm',
       cell: (c) => (
         <span className="truncate text-muted-foreground tabular-nums">
@@ -68,15 +68,22 @@ function columns(zone: string | undefined): Column<CallListItem>[] {
   ]
 }
 
-export function CallsTable() {
+interface CallsTableProps extends CallFilters {
+  /** Shows only the latest, without loading more. */
+  latest?: number
+  /** What stands there while no call does. */
+  empty: React.ReactNode
+}
+
+export function CallsTable({ latest, empty, ...filters }: CallsTableProps) {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const zone = useAgentZone()
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
-    useCallsQuery()
+    useCallsQuery(filters)
 
   useEffect(() => {
     const node = sentinelRef.current
-    if (!node || !hasNextPage) return
+    if (!node || !hasNextPage || latest) return
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting && !isFetchingNextPage) void fetchNextPage()
@@ -85,9 +92,9 @@ export function CallsTable() {
     )
     obs.observe(node)
     return () => obs.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, latest])
 
-  const calls = useMemo(() => data?.pages.flat() ?? [], [data])
+  const calls = useMemo(() => (data?.pages.flat() ?? []).slice(0, latest), [data, latest])
   const groups = useMemo(() => groupByDay(calls, zone, (c) => c.startedAt), [calls, zone])
 
   if (isLoading) {
@@ -100,13 +107,7 @@ export function CallsTable() {
     )
   }
 
-  if (calls.length === 0) {
-    return (
-      <p className="py-2 text-muted-foreground">
-        No calls yet. Press Test Agent, and the first one lands here.
-      </p>
-    )
-  }
+  if (calls.length === 0) return empty
 
   return (
     <div>
@@ -117,7 +118,7 @@ export function CallsTable() {
         href={(c) => `/calls/${c.id}`}
         rowLabel={(c) => c.summary || 'Call detail'}
       />
-      {hasNextPage && (
+      {hasNextPage && !latest && (
         <div ref={sentinelRef} className="flex items-center justify-center py-3">
           {isFetchingNextPage && <Skeleton className="h-4 w-24" />}
         </div>

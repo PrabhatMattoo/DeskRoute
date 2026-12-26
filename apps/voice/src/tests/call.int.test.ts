@@ -1,10 +1,10 @@
 /** The agent's tools against the real API and database, with only Google and the model stood in for. */
 import { llm, voice } from "@livekit/agents";
 import { app } from "api/app";
-import { makeOpenBusiness } from "api/tests/calls";
-import { stopClock } from "api/tests/clock";
+import { CALLER, makeOpenBusiness } from "api/tests/calls";
+import { stopClock, TEN_TO_ELEVEN } from "api/tests/clock";
 import { fakeGoogle } from "api/tests/fake-google";
-import { rowsOf } from "api/tests/factories";
+import { makeCalendarAppointment, rowsOf } from "api/tests/factories";
 import { runJobs } from "api/tests/jobs";
 import { describe, expect, it, vi } from "vitest";
 import type { ZodType } from "zod";
@@ -18,9 +18,9 @@ stopClock();
 
 const throughApp: typeof fetch = async (input, init) => app.request(input, init);
 
-async function answerCall(callerPhone: string | null = "+14155550123") {
+async function answerCall(callerPhone: string | null = CALLER) {
   const google = fakeGoogle();
-  const { number } = await makeOpenBusiness();
+  const { business, number } = await makeOpenBusiness();
   const open = await openCall(
     {
       callId: crypto.randomUUID(),
@@ -34,7 +34,7 @@ async function answerCall(callerPhone: string | null = "+14155550123") {
   const tools = createAgentTools(call);
   if (!("checkAvailability" in tools)) throw new Error("this business has a service");
   const run = { ctx: { disallowInterruptions: vi.fn() } } as never;
-  return { google, call, tools, run };
+  return { google, business, call, tools, run };
 }
 
 const TOMORROW = {
@@ -111,22 +111,22 @@ describe("booking", () => {
   });
 
   it("moves a booking to a time half an hour later, and keeps one appointment", async () => {
-    const { google, tools, run } = await answerCall();
-    await tools.checkAvailability.execute(TOMORROW, run);
-    const { appointmentId } = (await tools.bookAppointment.execute(
-      { slotId: "slot_1", callerName: "Dana" },
-      run,
-    )) as Booking;
-    await runJobs();
+    const { google, business, tools, run } = await answerCall();
+    const { id: appointmentId } = await makeCalendarAppointment(google, business.id, {
+      ...TEN_TO_ELEVEN,
+      callerPhone: CALLER,
+      callerName: "Dana",
+    });
+    await tools.lookupAppointments.execute({ date: "2026-10-08" }, run);
 
     const { times } = (await tools.checkAvailability.execute(
-      { ...TOMORROW, movingAppointmentId: appointmentId },
+      { ...TOMORROW, preferredTime: "10:30", movingAppointmentId: appointmentId },
       run,
     )) as Offer;
     expect(times.map(({ time }) => time)).toEqual([
-      "Thu Oct 8, 9:15 AM",
-      "Thu Oct 8, 9:30 AM",
-      "Thu Oct 8, 9:45 AM",
+      "Thu Oct 8, 10:15 AM",
+      "Thu Oct 8, 10:30 AM",
+      "Thu Oct 8, 10:45 AM",
     ]);
     const moved = await tools.rescheduleAppointment.execute(
       { appointmentId, slotId: times[1]!.slotId },
@@ -134,9 +134,9 @@ describe("booking", () => {
     );
     await runJobs();
 
-    expect(moved).toMatchObject({ appointmentId, time: "Thu Oct 8, 9:30 AM" });
+    expect(moved).toMatchObject({ appointmentId, time: "Thu Oct 8, 10:30 AM" });
     expect([...google.events().values()]).toMatchObject([
-      { summary: "Colour 9:30–10:30 AM — Dana" },
+      { summary: "Colour 10:30–11:30 AM — Dana" },
     ]);
   });
 

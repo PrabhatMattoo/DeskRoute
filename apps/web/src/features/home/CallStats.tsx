@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import type { DashboardMetrics } from '@/lib/api-types'
 import { FilterPills } from '@/components/ui/filter-pills'
+import { PERIOD_NAMES } from '@/lib/formatters'
 import type { Period } from '@/lib/types'
 
 const PERIODS = [
@@ -9,12 +10,6 @@ const PERIODS = [
   { id: '7d', label: '7 days' },
   { id: '30d', label: '30 days' },
 ] as const satisfies readonly { id: Period; label: string }[]
-
-const PERIOD_LABEL: Record<Period, string> = {
-  today: 'Today',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-}
 
 /** Numbers are ink; the sentence around them is not. */
 function N({ children }: { children: React.ReactNode }) {
@@ -48,10 +43,18 @@ export function CallStats({
   const who = agentName.trim() || 'Your agent'
 
   return (
-    <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
+    <div className="mb-7 flex flex-col items-start gap-4">
+      {/* Above the sentence, whose length changes with the period. */}
+      <FilterPills
+        options={PERIODS}
+        value={period}
+        onChange={setPeriod}
+        label="Time period"
+      />
+
       <div className="flex min-w-0 flex-col gap-1 text-md text-muted-foreground">
         <p className="tabular-nums">
-          {PERIOD_LABEL[period]} — {who}{' '}
+          {PERIOD_NAMES[period]} — {who}{' '}
           {totalCalls === 0 ? (
             <>answered no calls yet.</>
           ) : (
@@ -75,7 +78,7 @@ export function CallStats({
         {waitingQuestions > 0 && (
           <Link
             to="/escalations/queue"
-            className="group flex w-fit items-center gap-1.5 tabular-nums text-accent-ink hover:underline"
+            className="group flex w-fit items-center gap-1.5 tabular-nums text-primary hover:underline"
           >
             <span>
               <span className="font-medium">{waitingQuestions}</span>{' '}
@@ -86,14 +89,6 @@ export function CallStats({
           </Link>
         )}
       </div>
-
-      <FilterPills
-        options={PERIODS}
-        value={period}
-        onChange={setPeriod}
-        label="Time period"
-        className="shrink-0"
-      />
     </div>
   )
 }

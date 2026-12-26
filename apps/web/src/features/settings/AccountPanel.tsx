@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input'
 import { authClient } from '@/lib/auth-client'
 import { sessionQuery } from '@/lib/queries'
 import { Section, Row } from '@/components/ui/settings-list'
-import { SaveBar } from './SaveBar'
+import { SaveBar } from '@/components/ui/save-bar'
+import { SettingsPage } from './SettingsPage'
 
 export function AccountPanel() {
   const qc = useQueryClient()
@@ -24,20 +25,20 @@ export function AccountPanel() {
   })
 
   return (
-    <div>
-      <Section title="Profile">
-        <Row title="Name" description="Shown in this dashboard only." htmlFor="name">
+    <SettingsPage title="Account" description="Your name and sign-in">
+      <Section>
+        <Row title="Name" htmlFor="name">
           <Input
             id="name"
-            className="w-field-md"
+            className="w-field-lg max-w-full"
             value={name}
             onChange={(e) => setDraft(e.target.value)}
           />
         </Row>
-        <Row title="Email" description="The address you sign in with." htmlFor="email">
+        <Row title="Email" htmlFor="email">
           <Input
             id="email"
-            className="w-field-lg"
+            className="w-field-lg max-w-full"
             value={session?.user.email ?? ''}
             readOnly
             disabled
@@ -51,6 +52,6 @@ export function AccountPanel() {
         onSave={() => save.mutate()}
         onDiscard={() => setDraft(null)}
       />
-    </div>
+    </SettingsPage>
   )
 }

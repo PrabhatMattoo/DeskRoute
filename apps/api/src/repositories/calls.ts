@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNull, like, lt, or } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { calls, callers } from "../db/schema.ts";
 import type { CallOutcome, TranscriptEntry } from "../db/schema.ts";
@@ -54,7 +54,29 @@ export async function saveCallSummary(
   await db.update(calls).set({ summary }).where(oneOf(businessId, id));
 }
 
-export async function listCalls(businessId: string, limit: number, offset: number) {
+type CallsAsked = {
+  limit: number;
+  offset: number;
+  search?: string | undefined;
+  outcome?: CallOutcome | undefined;
+  since?: Date | undefined;
+};
+
+/** By name or summary, and by number when that is all it is, however its digits are spaced. */
+function matching(search: string) {
+  const text = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+  const digits = /^[\d\s()+.-]+$/.test(search) ? search.replace(/\D/g, "") : "";
+  return or(
+    ilike(callers.name, text),
+    ilike(calls.summary, text),
+    digits ? like(calls.callerPhone, `%${digits}%`) : undefined,
+  );
+}
+
+export async function listCalls(
+  businessId: string,
+  { limit, offset, search, outcome, since }: CallsAsked,
+) {
   return db
     .select({
       id: calls.id,
@@ -69,7 +91,14 @@ export async function listCalls(businessId: string, limit: number, offset: numbe
     })
     .from(calls)
     .leftJoin(callers, eq(calls.callerId, callers.id))
-    .where(eq(calls.businessId, businessId))
+    .where(
+      and(
+        eq(calls.businessId, businessId),
+        search ? matching(search) : undefined,
+        outcome ? eq(calls.outcome, outcome) : undefined,
+        since ? gte(calls.startedAt, since) : undefined,
+      ),
+    )
     .orderBy(desc(calls.startedAt))
     .limit(limit)
     .offset(offset);

@@ -59,15 +59,11 @@ export function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-background px-6 py-12">
-      <div className="mx-auto flex w-full max-w-narrow flex-col gap-9">
+      <div className="mx-auto flex w-full max-w-form px-7 flex-col gap-9">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Set up your receptionist
           </h1>
-          <p className="mt-1 text-md text-muted-foreground">
-            Tell your agent about your business, then talk to it. Everything else can wait
-            until you have heard it work.
-          </p>
         </div>
 
         <div className="flex flex-col gap-6">
@@ -75,9 +71,6 @@ export function OnboardingPage() {
             <label htmlFor="biz-name" className="font-medium text-foreground">
               Business name
             </label>
-            <p className="text-muted-foreground">
-              Your agent says this out loud the moment it answers a call.
-            </p>
             <Input
               id="biz-name"
               className="mt-1 w-field-lg"
@@ -88,9 +81,6 @@ export function OnboardingPage() {
 
           <div className="flex flex-col gap-1.5">
             <span className="font-medium text-foreground">Kind of business</span>
-            <p className="text-muted-foreground">
-              Your agent only uses this if a caller asks what you do.
-            </p>
             <IndustryPicker value={industry} onChange={setIndustry} />
           </div>
 
@@ -98,9 +88,6 @@ export function OnboardingPage() {
             <label htmlFor="tz" className="font-medium text-foreground">
               Timezone
             </label>
-            <p className="text-muted-foreground">
-              Your agent quotes every time in this zone. We guessed from your browser.
-            </p>
             <Select value={timezone} onValueChange={(v) => v && setTimezone(v)}>
               <SelectTrigger id="tz" className="mt-1 w-field-lg">
                 <SelectValue placeholder="Pick a timezone" />

@@ -51,7 +51,7 @@ export function RecordDrawer({
 
         <div className="flex-1 overflow-y-auto">{children}</div>
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center gap-3 pt-4">
           {onRemove && (
             <Button variant="destructive" onClick={onRemove}>
               {removeLabel}

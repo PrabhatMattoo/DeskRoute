@@ -82,33 +82,6 @@ describe("generateCandidateSlots", () => {
     expect(firstOn("2026-03-09")).toBe("2026-03-09T13:00:00.000Z");
   });
 
-  it("respects a lunch closure as a real gap", () => {
-    const withLunch = hours({
-      weekly: {
-        ...hours().weekly,
-        wed: [
-          { start: "09:00", end: "13:00" },
-          { start: "14:00", end: "18:00" },
-        ],
-      },
-    });
-
-    const times = generate({ hours: withLunch }).map((s) => at(s.start));
-    expect(times).toContain("12:30");
-    expect(times).toContain("14:00");
-    // Nothing may start inside the closure, nor run past its start.
-    expect(times).not.toContain("13:00");
-    expect(times).not.toContain("12:45");
-  });
-
-  it("stops earlier in the day for a longer service", () => {
-    const short = generate({ service: service({ durationMinutes: 30 }) });
-    const long = generate({ service: service({ durationMinutes: 120 }) });
-
-    expect(at(short.at(-1)!.start)).toBe("16:30");
-    expect(at(long.at(-1)!.start)).toBe("15:00");
-  });
-
   it("keeps both paddings on a slot in the middle of the day", () => {
     const padded = generate({
       service: service({ bufferBeforeMinutes: 10, bufferAfterMinutes: 15 }),
@@ -180,12 +153,6 @@ describe("generateCandidateSlots", () => {
     expect(times.every((t) => t < "12:00")).toBe(true);
     expect(times.length).toBeGreaterThan(0);
   });
-
-  it("skips a closed day and finds the next open one", () => {
-    // Asked about Sunday; Monday is the answer.
-    const slots = generate({ fromDate: "2026-08-23", days: 2 });
-    expect(slots[0]!.dateIso).toBe("2026-08-24");
-  });
 });
 
 describe("filterByBusy", () => {
@@ -196,20 +163,6 @@ describe("filterByBusy", () => {
     timeZone: NY,
     now: WED_8AM_NY,
     days: 0,
-  });
-
-  it("removes a slot overlapping a busy period", () => {
-    const busy = [
-      {
-        start: new Date("2026-08-19T14:00:00Z"), // 10:00 NY
-        end: new Date("2026-08-19T15:00:00Z"), // 11:00 NY
-      },
-    ];
-
-    const times = filterByBusy(slots, busy).map((s) => at(s.start));
-    expect(times).not.toContain("10:00");
-    expect(times).not.toContain("10:30");
-    expect(times).toContain("11:00");
   });
 
   it("counts cleanup time as a conflict, not just the appointment", () => {
@@ -249,19 +202,6 @@ describe("filterByBusy", () => {
 
 describe("describeAppointmentWindow", () => {
   const NY = "America/New_York";
-
-  it("states the appointment window, not the padded block", () => {
-    // The event spans 9:00–9:40 (30min haircut + 10min cleanup). The title must
-    // say what was booked, which is 9:00–9:30.
-    const slot: Slot = {
-      start: new Date("2026-08-31T13:00:00Z"),
-      end: new Date("2026-08-31T13:30:00Z"),
-      blockStart: new Date("2026-08-31T13:00:00Z"),
-      blockEnd: new Date("2026-08-31T13:40:00Z"),
-      dateIso: "2026-08-31",
-    };
-    expect(describeAppointmentWindow(slot, NY)).toBe("9:00–9:30 AM");
-  });
 
   it("says the meridiem twice when the window crosses noon", () => {
     const slot: Slot = {

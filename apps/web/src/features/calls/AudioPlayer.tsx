@@ -63,7 +63,7 @@ export default function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) 
   }
 
   return (
-    <div className="rounded-xl bg-card p-3 shadow-control">
+    <div data-ground="card" className="rounded-xl bg-card p-3 shadow-control">
       {recording.url && (
         // The transcript rendered beside this player is the caption track.
         // eslint-disable-next-line jsx-a11y/media-has-caption

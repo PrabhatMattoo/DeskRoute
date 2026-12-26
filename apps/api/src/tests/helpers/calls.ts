@@ -58,10 +58,15 @@ export async function openCall(
     dialledNumber,
     callerPhone,
   });
-  const opened = (await res.json()) as { pass: string; greeting: string };
+  const opened = (await res.json()) as {
+    pass: string;
+    greeting: string;
+    models: Json;
+  };
   return {
     callId,
     greeting: opened.greeting,
+    models: opened.models,
     send: (method: string, path: string, json?: Json) =>
       sendAsAgent(opened.pass, method, `/call${path}`, json),
   };

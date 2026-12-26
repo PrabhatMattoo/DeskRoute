@@ -15,6 +15,7 @@ import {
   saveCallSummary,
   setRecordingKey,
 } from "../../repositories/calls.ts";
+import { modelsForCall } from "../../repositories/integrations.ts";
 import { takeCallOn } from "../../repositories/phone-numbers.ts";
 import { createQuestion, listAnswersForPrompt } from "../../repositories/questions.ts";
 import { getService, listServices } from "../../repositories/services.ts";
@@ -76,7 +77,8 @@ export const openCall = new Hono().post("/", body(callOpenSchema), async (c) => 
 
   const recorded = recordingEnabled(business);
   const greeting = buildGreeting(business.agentGreeting, recorded);
-  const [services, answers, caller] = await Promise.all([
+  const [models, services, answers, caller] = await Promise.all([
+    modelsForCall(business),
     listServices(business.id),
     listAnswersForPrompt(business.id),
     upsertCaller(business.id, callerPhone),
@@ -101,6 +103,7 @@ export const openCall = new Hono().post("/", body(callOpenSchema), async (c) => 
   return c.json({
     pass: await signCallPass(pass),
     greeting: greeting.text,
+    models,
     business: {
       id: business.id,
       name: business.name,

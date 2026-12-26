@@ -95,7 +95,7 @@ export function DatePicker({
               'inline-flex size-9 items-center justify-center rounded-lg tabular-nums hover:bg-hover',
             selected:
               '[&>button]:bg-primary [&>button]:font-medium [&>button]:text-primary-foreground [&>button]:hover:bg-primary-hover',
-            today: '[&>button]:font-semibold [&>button]:text-accent-ink',
+            today: '[&>button]:font-semibold [&>button]:text-primary',
             outside: '[&>button]:text-muted-foreground [&>button]:opacity-50',
             disabled: '[&>button]:pointer-events-none [&>button]:opacity-40',
             hidden: 'invisible',

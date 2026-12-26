@@ -131,6 +131,5 @@ export const agentProfileSchema = z.object({
 });
 
 export const agentSetupSchema = z.object({
-  checklistDismissed: z.boolean(),
   hoursSeen: z.boolean(),
 });

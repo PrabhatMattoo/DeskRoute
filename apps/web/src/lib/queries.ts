@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
-import type { QuestionStatus } from './api-types'
+import type { AiJob, AiProvider, CallOutcome, QuestionStatus } from './api-types'
 import { authClient } from './auth-client'
 import { client } from './client'
 import type { Period } from './types'
@@ -17,6 +17,7 @@ export const keys = {
   callRecording: (id: string) => ['calls', id, 'recording'] as const,
   settings: ['settings'] as const,
   appointments: ['appointments'] as const,
+  integrations: ['integrations'] as const,
 }
 
 export const fetchers = {
@@ -26,10 +27,20 @@ export const fetchers = {
   questions: (status: QuestionStatus) =>
     parseResponse(client.admin.questions.$get({ query: { status } })),
 
-  calls: ({ limit, offset }: { limit: number; offset: number }) =>
+  calls: ({
+    limit,
+    offset,
+    ...filters
+  }: {
+    limit: number
+    offset: number
+    search?: string | undefined
+    outcome?: CallOutcome | undefined
+    period?: Period | undefined
+  }) =>
     parseResponse(
       client.admin.calls.$get({
-        query: { limit: String(limit), offset: String(offset) },
+        query: { limit: String(limit), offset: String(offset), ...filters },
       }),
     ),
 
@@ -41,6 +52,8 @@ export const fetchers = {
   settings: () => parseResponse(client.admin.settings.$get()),
 
   appointments: () => parseResponse(client.admin.appointments.$get()),
+
+  integrations: () => parseResponse(client.admin.integrations.$get()),
 }
 
 /** Who is signed in, or null. */
@@ -68,3 +81,17 @@ export const calendarQuery = queryOptions({
   staleTime: 0,
   throwOnError: false,
 })
+
+/** What a provider has for a job, with its saved key. Null is LiveKit. */
+export const aiOptionsQuery = (job: AiJob, provider: AiProvider | null) =>
+  queryOptions({
+    queryKey: ['integrations', 'options', job, provider],
+    queryFn: () =>
+      parseResponse(
+        client.admin.integrations.jobs[':job'].options.$get({
+          param: { job },
+          query: provider ? { provider } : {},
+        }),
+      ),
+    throwOnError: false,
+  })

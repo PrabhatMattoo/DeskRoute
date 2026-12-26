@@ -20,6 +20,14 @@ export type DashboardMetrics = InferResponseType<typeof client.admin.metrics.$ge
 export type AppSettings = InferResponseType<typeof client.admin.settings.$get, 200>
 export type CalendarStatus = InferResponseType<typeof client.admin.calendar.$get, 200>
 export type BookableCalendar = CalendarStatus['calendars'][number]
+export type AiIntegrations = InferResponseType<typeof client.admin.integrations.$get, 200>
+export type AiProvider = AiIntegrations['providers'][number]['provider']
+export type AiJob = AiIntegrations['jobs'][number]['job']
+export type AiOptions = InferResponseType<
+  (typeof client.admin.integrations.jobs)[':job']['options']['$get'],
+  200
+>
+export type AiVoice = AiOptions['voices'][number]
 export type SignInOptions = InferResponseType<(typeof client)['sign-in']['$get'], 200>
 
 export type CallOutcome = NonNullable<CallListItem['outcome']>

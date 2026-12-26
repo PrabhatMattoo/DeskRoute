@@ -1,6 +1,7 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { z } from "zod";
-import { callOutcomeEnum } from "./db/schema.ts";
+import { aiProviderEnum, callOutcomeEnum } from "./db/schema.ts";
+import { AI_JOBS } from "./domain/ai-providers.ts";
 import {
   agentProfileSchema,
   agentSetupSchema,
@@ -80,15 +81,47 @@ export const calendarSelectSchema = z.object({
   calendarId: shortText.min(1),
 });
 
+/** It travels in a header, which takes these characters and no others. */
+const providerKey = z
+  .string()
+  .trim()
+  .min(1, "Paste the key first.")
+  .max(1_000, "That's too long to be a key. Copy it again.")
+  .regex(/^[\x21-\x7e]*$/, "A key has no spaces or symbols like that. Copy it again.");
+
+const aiProvider = z.enum(aiProviderEnum.enumValues);
+
+export const aiProviderParamSchema = z.object({ provider: aiProvider });
+
+export const aiJobParamSchema = z.object({ job: z.enum(AI_JOBS) });
+
+export const aiKeySchema = z.object({ key: providerKey });
+
+/** No provider is LiveKit. */
+export const aiOptionsQuerySchema = z.object({ provider: aiProvider.optional() });
+
+/** No provider and no model gives the job back to LiveKit's first model. */
+export const aiChoiceSchema = z.object({
+  provider: aiProvider.nullable(),
+  model: shortText.nullable(),
+  voice: shortText.nullable(),
+});
+
 /* A query falls back to its default rather than refusing an unknown value. */
 
+const period = z.enum(["today", "7d", "30d"]);
+
 export const metricsQuerySchema = z.object({
-  period: z.enum(["today", "7d", "30d"]).catch("30d").default("30d"),
+  period: period.catch("30d").default("30d"),
 });
 
 export const callsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).catch(50).default(50),
   offset: z.coerce.number().int().min(0).catch(0).default(0),
+  /** Part of a caller's name, their number or the summary. */
+  search: shortText.optional().catch(undefined),
+  outcome: z.enum(callOutcomeEnum.enumValues).optional().catch(undefined),
+  period: period.optional().catch(undefined),
 });
 
 export const questionsQuerySchema = z.object({

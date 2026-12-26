@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Check, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { SetupItem } from './setup-items'
 
@@ -21,11 +21,11 @@ export function SetupChecklist({ items }: { items: SetupItem[] }) {
         </p>
       </div>
 
-      <ul className="rounded-xl bg-card shadow-control">
+      <ul data-ground="card" className="rounded-xl bg-card shadow-control">
         {items.map((item) => (
           <li
             key={item.id}
-            className="flex items-center justify-between gap-5 border-t border-border/60 p-4 first:border-t-0"
+            className="flex items-center justify-between gap-5 mx-4 border-t border-border py-4 first:border-t-0"
           >
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
@@ -75,16 +75,11 @@ export function SetupChecklist({ items }: { items: SetupItem[] }) {
   )
 }
 
-/** Demoted to one line once calls arrive. The rail keeps a way back to it. */
-export function SetupBanner({
-  items,
-  onDismiss,
-}: {
-  items: SetupItem[]
-  onDismiss: () => void
-}) {
+/** One line once calls arrive, until every step is done. */
+export function SetupBanner({ items }: { items: SetupItem[] }) {
   const missing = items.filter((i) => !i.done)
-  if (missing.length === 0) return null
+  const [next] = missing
+  if (!next) return null
 
   const names = missing.map((i) => i.title.replace(/^(Add|Set|Connect) (your )?/, ''))
   const list =
@@ -93,23 +88,17 @@ export function SetupBanner({
       : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
   return (
-    <div className="mb-6 flex items-center justify-between gap-5 rounded-xl bg-card p-3.5 pl-4 shadow-control">
+    <div
+      data-ground="card"
+      className="mb-6 flex items-center justify-between gap-5 rounded-xl bg-card p-3.5 pl-4 shadow-control"
+    >
       <p className="min-w-0">
         Setup isn't finished.{' '}
         <span className="text-muted-foreground">Your agent still needs {list}.</span>
       </p>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button
-          size="sm"
-          render={<Link to="/settings?tab=business" />}
-          nativeButton={false}
-        >
-          Finish setup
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Hide this" onClick={onDismiss}>
-          <X />
-        </Button>
-      </div>
+      <Button size="sm" render={<Link to={next.to} />} nativeButton={false}>
+        Finish setup
+      </Button>
     </div>
   )
 }

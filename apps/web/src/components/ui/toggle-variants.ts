@@ -16,7 +16,7 @@ export const toggleVariants = cva(
           'border border-border bg-control shadow-low hover:bg-control-hover aria-pressed:bg-control-active data-[state=on]:bg-control-active',
         /* Lit at rest and sunk when chosen, so the raised pill is the free one.
            The ring holds through both states, so nothing resizes. */
-        pill: 'rounded-full border-[0.5px] border-transparent bg-control bg-clip-padding px-2.5 font-medium text-muted-foreground shadow-control hover:bg-control-hover hover:text-foreground aria-pressed:border-transparent aria-pressed:bg-active aria-pressed:text-foreground aria-pressed:shadow-ring data-[state=on]:bg-active data-[state=on]:text-foreground data-[state=on]:shadow-ring',
+        pill: 'rounded-full border-[0.5px] border-transparent bg-control bg-clip-padding px-2.5 font-medium text-muted-foreground shadow-control hover:bg-control-hover hover:text-foreground aria-pressed:border-transparent aria-pressed:bg-selected aria-pressed:text-foreground aria-pressed:shadow-ring data-[state=on]:bg-selected data-[state=on]:text-foreground data-[state=on]:shadow-ring',
         /* No rest fill, so its states are the row rungs. Stacks, because it
            carries a title and a line of metadata rather than an icon. */
         row: 'w-full flex-col items-start justify-start whitespace-normal bg-transparent text-left font-normal hover:bg-hover aria-pressed:bg-active data-[state=on]:bg-active',

@@ -3,6 +3,7 @@ import { disclosureFor } from "../../domain/disclosure.ts";
 import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
 import { sipAddress } from "../../providers/phone-line.ts";
 import { updateBusiness } from "../../repositories/businesses.ts";
+import { jobsWithNobody } from "../../repositories/integrations.ts";
 import { getPhoneNumber } from "../../repositories/phone-numbers.ts";
 import { listServices } from "../../repositories/services.ts";
 import { updateSettingsSchema } from "../../schemas.ts";
@@ -48,8 +49,8 @@ export const settings = new Hono<BusinessEnv>()
       /** What callers hear before the greeting today. */
       disclosure: disclosureFor(recordingEnabled(business)).text,
       setup: {
-        checklistDismissed: business.checklistDismissed,
         hoursSeen: business.hoursSeen,
+        needsModels: jobsWithNobody(business).length > 0,
       },
     });
   })

@@ -17,7 +17,7 @@ const envSchema = z
     PORT: z.coerce.number().int().positive(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "silent"]).default("info"),
     DATABASE_URL: z.string().min(1),
-    /** Signs sessions and encrypts Google's tokens. */
+    /** Signs sessions, and encrypts Google's tokens and the AI providers' keys. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** The address the dashboard opens at. Google sends the owner back to it. */
     BETTER_AUTH_URL: z.url(),

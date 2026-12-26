@@ -2,28 +2,25 @@ import { expect, it } from "vitest";
 import { cleanUp } from "../clean-up.ts";
 import { db } from "../db/client.ts";
 import { appointments, calls } from "../db/schema.ts";
-import { makeAppointment, makeBusiness } from "./helpers/factories.ts";
+import { makeAppointment, makeBusiness, makeCall } from "./helpers/factories.ts";
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
 it("deletes calls past their 90 days, closes one that never ended, and keeps the bookings", async () => {
   const { id: businessId } = await makeBusiness();
-  const call = (roomName: string, startedAt: Date, outcome: "answered" | null) => ({
-    businessId,
-    roomName,
-    startedAt,
-    outcome,
+  const old = await makeCall(businessId, {
+    roomName: "old",
+    startedAt: daysAgo(91),
+    outcome: "answered",
   });
-  const [old] = await db
-    .insert(calls)
-    .values([
-      call("old", daysAgo(91), "answered"),
-      call("recent", daysAgo(89), "answered"),
-      call("lost", daysAgo(1), null),
-      call("under way", new Date(), null),
-    ])
-    .returning();
-  await makeAppointment(businessId, { callId: old!.id });
+  await makeCall(businessId, {
+    roomName: "recent",
+    startedAt: daysAgo(89),
+    outcome: "answered",
+  });
+  await makeCall(businessId, { roomName: "lost", startedAt: daysAgo(1) });
+  await makeCall(businessId, { roomName: "under way" });
+  await makeAppointment(businessId, { callId: old.id });
 
   await cleanUp();
 

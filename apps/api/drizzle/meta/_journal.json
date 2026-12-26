@@ -22,6 +22,20 @@
       "when": 1798219357505,
       "tag": "0002_phone_number_connection",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798297287571,
+      "tag": "0003_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798297288257,
+      "tag": "0004_drop_checklist_dismissed",
+      "breakpoints": true
     }
   ]
 }

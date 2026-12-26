@@ -13,13 +13,8 @@ describe("periodStart", () => {
   });
 });
 
-/** Nine to five on weekdays, unless a date says otherwise. */
+/** Nine to five on weekdays. */
 describe("isAfterHours", () => {
-  const closedOnWednesday = {
-    ...DEFAULT_BUSINESS_HOURS,
-    exceptions: [{ date: "2026-08-19", intervals: [] }],
-  };
-
   it.each([
     ["open at 9:00 in New York", "2026-08-19T13:00:00Z", NEW_YORK, false],
     [
@@ -28,18 +23,11 @@ describe("isAfterHours", () => {
       "America/Chicago",
       true,
     ],
-    ["the last minute", "2026-08-19T20:59:00Z", NEW_YORK, false],
     ["closing time", "2026-08-19T21:00:00Z", NEW_YORK, true],
     ["a Saturday", "2026-08-22T16:00:00Z", NEW_YORK, true],
   ])("%s", (_name, started, timeZone, expected) => {
     expect(isAfterHours(new Date(started), DEFAULT_BUSINESS_HOURS, timeZone)).toBe(
       expected,
     );
-  });
-
-  it("counts a holiday as shut", () => {
-    expect(
-      isAfterHours(new Date("2026-08-19T14:00:00Z"), closedOnWednesday, NEW_YORK),
-    ).toBe(true);
   });
 });

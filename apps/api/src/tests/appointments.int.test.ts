@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createAppointment } from "../repositories/appointments.ts";
-import { makeOpenBusiness, openCall } from "./helpers/calls.ts";
-import { makeAppointment, makeBusiness, makeService } from "./helpers/factories.ts";
+import {
+  makeAppointment,
+  makeBusiness,
+  makeCall,
+  makeService,
+} from "./helpers/factories.ts";
 
 const at = (time: string) => new Date(`2026-10-08T${time}:00Z`);
 
 /** `appointments_no_overlap` is SQL written by hand, so its edges are ours to prove. */
 describe("appointments_no_overlap", () => {
   async function setUp() {
-    const { business, number } = await makeOpenBusiness();
-    const { callId } = await openCall(number);
+    const business = await makeBusiness();
+    const { id: callId } = await makeCall(business.id);
     const service = await makeService(business.id);
     const claim = async (start: string, end: string) =>
       (await createAppointment(business.id, {

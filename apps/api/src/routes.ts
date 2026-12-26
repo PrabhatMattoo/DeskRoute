@@ -17,6 +17,7 @@ import { appointments } from "./modules/appointments/route.ts";
 import { services } from "./modules/services/route.ts";
 import { settings } from "./modules/settings/route.ts";
 import { calendar } from "./modules/calendar/route.ts";
+import { integrations } from "./modules/integrations/route.ts";
 import { phoneNumber } from "./modules/phone-number/route.ts";
 import { testSession } from "./modules/test-session/route.ts";
 import { duringCall, openCall } from "./modules/agent/route.ts";
@@ -37,6 +38,7 @@ const businessRoutes = new Hono<BusinessEnv>()
   .route("/services", services)
   .route("/settings", settings)
   .route("/calendar", calendar)
+  .route("/integrations", integrations)
   .route("/phone-number", phoneNumber)
   .route("/test-session", testSession);
 

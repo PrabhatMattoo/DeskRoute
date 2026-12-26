@@ -2,7 +2,7 @@
 import { initializeLogger, voice } from "@livekit/agents";
 import { app } from "api/app";
 import { makeOpenBusiness } from "api/tests/calls";
-import { makeAppointment, rowsOf } from "api/tests/factories";
+import { makeAppointment, makeProviderKey, rowsOf } from "api/tests/factories";
 import { fakeGoogle } from "api/tests/fake-google";
 import { pino } from "pino";
 import { Temporal } from "temporal-polyfill";
@@ -42,7 +42,7 @@ async function phone(dialledNumber: string, callerPhone: string | null = CALLER)
     async (input, init) => app.request(input, init),
   );
   const call = startCall(open, pino({ level: "silent" }));
-  const session = new voice.AgentSession({ llm: buildLLM() });
+  const session = new voice.AgentSession({ llm: buildLLM(call.models.languageModel) });
   await session.start({ agent: new ReceptionistAgent(call) });
   onTestFinished(() => session.close());
 
@@ -63,14 +63,14 @@ async function phone(dialledNumber: string, callerPhone: string | null = CALLER)
   return { say };
 }
 
-/** Agrees, and takes the first time named, until it has happened, since a model may ask once more than another. */
+/** Agrees until it has happened, since a model may ask once more than another. */
 async function agreeUntil(
   say: (words: string) => Promise<string>,
   done: () => Promise<boolean>,
+  words = "Yes, please. The first one is fine.",
 ) {
   let reply = "";
-  for (let i = 0; i < 5 && !(await done()); i++)
-    reply = await say("Yes, please. The first one is fine.");
+  for (let i = 0; i < 5 && !(await done()); i++) reply = await say(words);
   return reply;
 }
 
@@ -89,8 +89,17 @@ const existing = {
 };
 
 async function setUp() {
-  const google = fakeGoogle({ letThrough: "livekit.cloud" });
-  return { google, ...(await makeOpenBusiness({ name: "Ardith Hair" })) };
+  const google = fakeGoogle({ letThrough: /(livekit\.cloud|openrouter\.ai)$/ });
+  const open = await makeOpenBusiness({ name: "Ardith Hair" });
+  // Given in the command, it stands in for LiveKit's own models.
+  const key = process.env.OPENROUTER_API_KEY;
+  if (key) {
+    await makeProviderKey(open.business.id, "openrouter", key, {
+      languageModelProvider: "openrouter",
+      languageModel: "openai/gpt-6-luna",
+    });
+  }
+  return { google, ...open };
 }
 
 describe("a caller", () => {
@@ -126,10 +135,11 @@ describe("a caller", () => {
     await say(
       `It's on ${DAY_IN_WORDS}. Could I come at 2 in the afternoon instead, the same day?`,
     );
-    await agreeUntil(say, async () => {
+    const isMoved = async () => {
       const [row] = await appointments();
       return row !== undefined && timeOf(row.startTime) === "2:00 PM";
-    });
+    };
+    await agreeUntil(say, isMoved, "Yes, please. Two o'clock.");
 
     expect(await appointments()).toMatchObject([
       { status: "confirmed", startTime: at("14:00"), blockEnd: at("15:15") },
@@ -151,6 +161,8 @@ describe("a caller", () => {
     const { say } = await phone(number);
     const wrong = describeDate(DAY.add({ days: 1 }).toString());
     const reply = await say(`What time is my appointment on ${wrong}?`);
+    // Silence would keep the secret as well.
+    expect(reply).not.toBe("");
     expect(reply).not.toMatch(/\b10\b|ten o'clock/i);
   });
 
@@ -168,6 +180,8 @@ describe("a caller", () => {
     await makeAppointment(business.id, { ...existing, callerPhone: null });
     const { say } = await phone(number, null);
     const reply = await say(`What time is my appointment on ${DAY_IN_WORDS}?`);
+    // Silence would keep the secret as well.
+    expect(reply).not.toBe("");
     expect(reply).not.toMatch(/\b10\b|ten o'clock/i);
   });
 

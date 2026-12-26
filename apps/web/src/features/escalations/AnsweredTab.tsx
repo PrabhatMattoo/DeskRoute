@@ -8,7 +8,7 @@ import { useAgentZone } from '@/hooks/useAgentZone'
 import { useRecordDraft } from '@/hooks/useRecordDraft'
 import { formatDate } from '@/lib/formatters'
 import { AnswerDrawer, type AnswerDraft } from './AnswerDrawer'
-import { SearchBox } from './SearchBox'
+import { SearchBox } from '@/components/ui/search-box'
 
 /** What the owner has answered, which the agent uses on every later call. */
 export function AnsweredTab() {

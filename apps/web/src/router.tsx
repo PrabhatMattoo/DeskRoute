@@ -97,26 +97,26 @@ export const router = createBrowserRouter([
                     },
                   },
                   {
-                    path: '/integrations/google-calendar',
+                    path: '/integrations/:id',
                     lazy: {
                       Component: async () =>
-                        (await import('@/features/integrations/GoogleCalendarPage'))
-                          .GoogleCalendarPage,
+                        (await import('@/features/integrations/IntegrationPage'))
+                          .IntegrationPage,
                     },
                   },
                   {
-                    path: '/integrations/phone-number',
+                    path: '/calls',
                     lazy: {
                       Component: async () =>
-                        (await import('@/features/integrations/PhoneNumberPage'))
-                          .PhoneNumberPage,
+                        (await import('@/features/calls/CallsPage')).CallsPage,
                     },
                   },
+                  { path: '/settings', loader: () => redirect('/settings/business') },
                   {
-                    path: '/settings',
+                    path: '/settings/:section',
                     lazy: {
                       Component: async () =>
-                        (await import('@/features/settings/SettingsPage')).SettingsPage,
+                        (await import('@/features/settings/SettingsRoute')).SettingsRoute,
                     },
                   },
                   { path: '*', Component: NotFound },

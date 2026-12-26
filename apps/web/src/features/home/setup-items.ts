@@ -1,7 +1,7 @@
 import type { AppSettings, CalendarStatus } from '@/lib/api-types'
 
 export interface SetupItem {
-  id: 'services' | 'hours' | 'calendar'
+  id: 'models' | 'services' | 'hours' | 'calendar'
   title: string
   description: string
   minutes: string
@@ -17,31 +17,41 @@ export function setupItems(
   calendar: CalendarStatus | undefined,
 ): SetupItem[] {
   return [
+    ...(settings.setup.needsModels
+      ? [
+          {
+            id: 'models' as const,
+            title: 'Connect an AI provider',
+            description: 'What your agent hears, thinks and speaks with',
+            minutes: '3 min',
+            action: 'Connect',
+            to: '/integrations',
+            done: false,
+          },
+        ]
+      : []),
     {
       id: 'services',
       title: 'Add your services',
-      description:
-        'Your agent quotes and books from this list, so a caller can book only what it holds.',
+      description: 'What callers can book',
       minutes: '2 min',
       action: 'Add services',
-      to: '/settings?tab=business',
+      to: '/settings/services',
       done: settings.business.services.length > 0,
     },
     {
       id: 'hours',
       title: 'Set your opening hours',
-      description:
-        'They start at Monday to Friday, nine to five. Change them if that is not you.',
+      description: 'Now Monday to Friday, 9 to 5',
       minutes: '1 min',
       action: 'Check hours',
-      to: '/settings?tab=hours',
+      to: '/settings/hours',
       done: settings.setup.hoursSeen,
     },
     {
       id: 'calendar',
       title: 'Connect your calendar',
-      description:
-        'Your agent reads it before offering a time, and writes the booking into it.',
+      description: 'Where appointments go',
       minutes: '1 min',
       action: 'Connect',
       to: '/integrations/google-calendar',

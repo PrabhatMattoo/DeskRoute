@@ -9,11 +9,11 @@ export function NotFound() {
     <PageContainer className="flex flex-1 flex-col">
       <EmptyState
         icon={Compass}
-        title="That page does not exist"
-        description="The link may be out of date, or the record may have been deleted."
+        title="That page doesn't exist"
+        description="The link may be old, or what it opened was deleted."
         action={
           <Button render={<Link to="/" />} nativeButton={false}>
-            Back to calls
+            Go to Home
           </Button>
         }
       />

@@ -9,20 +9,13 @@ import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { keys, fetchers } from '@/lib/queries'
 import { useAgentZone } from '@/hooks/useAgentZone'
-import { formatCaller, formatTime, dayKey, relativeDay } from '@/lib/formatters'
+import { formatCaller, formatTime, dayKey } from '@/lib/formatters'
+import { addDays, nameDay, weekOf } from '@/lib/calendar-days'
 import { appointmentStatusConfig } from '@/lib/status-config'
 import { cn } from '@/lib/utils'
 
-const GRID = 'grid grid-cols-[62px_1fr_168px_58px_86px] items-center gap-3'
-const DAY_MS = 86_400_000
-
-/** The Monday of the week a date falls in. */
-function weekStart(d: Date): Date {
-  const copy = new Date(d)
-  copy.setHours(12, 0, 0, 0)
-  const offset = (copy.getDay() + 6) % 7
-  return new Date(copy.getTime() - offset * DAY_MS)
-}
+const GRID =
+  'grid grid-cols-[72px_minmax(0,1fr)_86px] items-center gap-3 @md:grid-cols-[72px_minmax(0,5fr)_minmax(0,4fr)_58px_86px]'
 
 function minutesBetween(a: string | null, b: string | null): number | null {
   if (!a || !b) return null
@@ -37,15 +30,12 @@ export function AppointmentsPage() {
   })
   const appointments = useMemo(() => data ?? [], [data])
 
-  const [monday, setMonday] = useState(() => weekStart(new Date()))
-  const [selected, setSelected] = useState(() =>
-    dayKey(new Date().toISOString(), undefined),
-  )
-
-  const week = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => new Date(monday.getTime() + i * DAY_MS)),
-    [monday],
-  )
+  const [now] = useState(() => new Date().toISOString())
+  const today = dayKey(now, zone)
+  const [chosen, setChosen] = useState<string | null>(null)
+  // Today by the business's clock, which is only known once its settings have loaded.
+  const selected = chosen ?? today
+  const week = weekOf(selected)
 
   const byDay = useMemo(() => {
     const map = new Map<string, AppointmentItem[]>()
@@ -64,8 +54,6 @@ export function AppointmentsPage() {
 
   const undated = useMemo(() => appointments.filter((a) => !a.startTime), [appointments])
   const shown = byDay.get(selected) ?? []
-  const selectedDate =
-    week.find((d) => dayKey(d.toISOString(), zone) === selected) ?? week[0]!
 
   const totalMinutes = shown.reduce(
     (sum, a) => sum + (minutesBetween(a.startTime, a.endTime) ?? 0),
@@ -74,38 +62,34 @@ export function AppointmentsPage() {
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Appointments"
-        description="Everything your agent books into your calendar."
-      />
+      <PageHeader title="Appointments" description="What your agent has booked" />
 
       <div className="flex items-center gap-1.5">
         <Button
           variant="outline"
           size="icon"
           aria-label="Previous week"
-          onClick={() => setMonday(new Date(monday.getTime() - 7 * DAY_MS))}
+          onClick={() => setChosen(addDays(selected, -7))}
         >
           <ChevronLeft />
         </Button>
         <div className="flex flex-1 justify-between">
-          {week.map((d) => {
-            const key = dayKey(d.toISOString(), zone)
+          {week.map((key) => {
             const count = byDay.get(key)?.length ?? 0
             const on = key === selected
             return (
               <button
                 key={key}
                 type="button"
-                onClick={() => setSelected(key)}
+                onClick={() => setChosen(key)}
                 aria-pressed={on}
                 className={cn(
                   'flex w-[13%] flex-col items-center gap-1.5 rounded-lg py-2 transition-colors',
-                  on ? 'bg-active' : 'hover:bg-hover',
+                  on ? 'bg-selected' : 'hover:bg-hover',
                 )}
               >
                 <span className="text-muted-foreground">
-                  {d.toLocaleDateString('en-US', { weekday: 'short', timeZone: zone })}
+                  {nameDay(key, { weekday: 'short' })}
                 </span>
                 <span
                   className={cn(
@@ -114,7 +98,7 @@ export function AppointmentsPage() {
                     count === 0 && !on && 'text-muted-foreground',
                   )}
                 >
-                  {d.toLocaleDateString('en-US', { day: 'numeric', timeZone: zone })}
+                  {nameDay(key, { day: 'numeric' })}
                 </span>
                 <span className="flex h-1.5 items-center gap-[3px]">
                   {Array.from({ length: Math.min(count, 5) }, (_, i) => (
@@ -122,7 +106,7 @@ export function AppointmentsPage() {
                       key={i}
                       className={cn(
                         'size-1 rounded-full',
-                        on ? 'bg-accent-ink' : 'bg-muted-foreground',
+                        on ? 'bg-primary' : 'bg-muted-foreground',
                       )}
                     />
                   ))}
@@ -135,7 +119,7 @@ export function AppointmentsPage() {
           variant="outline"
           size="icon"
           aria-label="Next week"
-          onClick={() => setMonday(new Date(monday.getTime() + 7 * DAY_MS))}
+          onClick={() => setChosen(addDays(selected, 7))}
         >
           <ChevronRight />
         </Button>
@@ -143,12 +127,13 @@ export function AppointmentsPage() {
 
       <div className="mt-7 flex items-baseline justify-between px-2.5 pb-1.5">
         <h2 className="font-medium text-muted-foreground">
-          {relativeDay(selectedDate.toISOString(), zone)}
+          {selected === today
+            ? 'Today'
+            : nameDay(selected, { weekday: 'long', month: 'long', day: 'numeric' })}
         </h2>
         <span className="text-muted-foreground tabular-nums">
-          {shown.length === 0
-            ? 'nothing booked'
-            : `${shown.length} booked${totalMinutes > 0 ? `, ${Math.round((totalMinutes / 60) * 10) / 10} hr` : ''}`}
+          {shown.length > 0 &&
+            `${shown.length} booked${totalMinutes > 0 ? `, ${Math.round((totalMinutes / 60) * 10) / 10} hr` : ''}`}
         </span>
       </div>
       <div className="border-t border-border">
@@ -159,14 +144,15 @@ export function AppointmentsPage() {
             ))}
           </div>
         ) : shown.length === 0 ? (
-          <p className="px-2.5 py-3.5 text-muted-foreground">
-            Nothing booked. Your agent offers times on this day whenever you are open.
-          </p>
+          <p className="px-2.5 py-3.5 text-muted-foreground">Nothing booked</p>
         ) : (
           shown.map((a) => {
             const mins = minutesBetween(a.startTime, a.endTime)
             return (
-              <div key={a.id} className={`${GRID} h-9 rounded-lg px-2.5 hover:bg-hover`}>
+              <div
+                key={a.id}
+                className={`${GRID} min-h-9 rounded-lg px-2.5 py-1.5 hover:bg-hover`}
+              >
                 <span className="text-muted-foreground tabular-nums">
                   {a.startTime ? formatTime(a.startTime, zone) : ''}
                 </span>
@@ -178,11 +164,14 @@ export function AppointmentsPage() {
                       !a.calendarWrittenAt &&
                       ' · Not in your calendar yet'}
                   </span>
+                  <span className="block truncate text-muted-foreground @md:hidden">
+                    {formatCaller(a.callerName, a.callerPhone)}
+                  </span>
                 </span>
-                <span className="truncate text-muted-foreground">
+                <span className="hidden truncate text-muted-foreground @md:block">
                   {formatCaller(a.callerName, a.callerPhone)}
                 </span>
-                <span className="text-right text-muted-foreground tabular-nums">
+                <span className="hidden text-right text-muted-foreground tabular-nums @md:block">
                   {mins ? `${mins} min` : ''}
                 </span>
                 <span className="text-right">

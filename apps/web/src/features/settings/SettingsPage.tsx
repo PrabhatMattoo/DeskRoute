@@ -1,74 +1,24 @@
-import { useSearchParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
-import { Skeleton } from '@/components/ui/skeleton'
-import { FilterPills } from '@/components/ui/filter-pills'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
-import { keys, fetchers } from '@/lib/queries'
-import { BusinessPanel } from './BusinessPanel'
-import { HoursPanel } from './HoursPanel'
-import { AgentPanel } from './AgentPanel'
-import { AccountPanel } from './AccountPanel'
 
-const PANELS = [
-  { id: 'business', label: 'Business' },
-  { id: 'hours', label: 'Hours' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'account', label: 'Account' },
-] as const
-
-type PanelId = (typeof PANELS)[number]['id']
-
-function isPanelId(v: string | null): v is PanelId {
-  return PANELS.some((p) => p.id === v)
+interface SettingsPageProps {
+  title: string
+  description: string
+  actions?: React.ReactNode
+  children: React.ReactNode
 }
 
-export function SettingsPage() {
-  const [params, setParams] = useSearchParams()
-  const raw = params.get('tab')
-  const panel: PanelId = isPanelId(raw) ? raw : 'business'
-
-  function setPanel(next: PanelId) {
-    const p = new URLSearchParams(params)
-    p.set('tab', next)
-    setParams(p, { replace: true })
-  }
-
-  const { data: settings, isLoading } = useQuery({
-    queryKey: keys.settings,
-    queryFn: fetchers.settings,
-  })
-
+/** The frame every part of Settings shares. */
+export function SettingsPage({
+  title,
+  description,
+  actions,
+  children,
+}: SettingsPageProps) {
   return (
     <PageContainer size="form">
-      <PageHeader
-        title="Settings"
-        description="Your business, when it's open, and what your agent says."
-      />
-
-      <FilterPills
-        options={PANELS}
-        value={panel}
-        onChange={setPanel}
-        label="Settings section"
-        className="mb-7"
-      />
-
-      {panel === 'account' ? (
-        <AccountPanel />
-      ) : isLoading || !settings ? (
-        <div className="flex flex-col gap-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-xl" />
-          ))}
-        </div>
-      ) : panel === 'business' ? (
-        <BusinessPanel settings={settings} />
-      ) : panel === 'hours' ? (
-        <HoursPanel settings={settings} />
-      ) : (
-        <AgentPanel settings={settings} />
-      )}
+      <PageHeader title={title} description={description} actions={actions} />
+      {children}
     </PageContainer>
   )
 }

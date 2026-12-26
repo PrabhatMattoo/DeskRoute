@@ -34,7 +34,7 @@ export function IndustryField({
           onChange(v === OTHER ? '' : v)
         }}
       >
-        <SelectTrigger id={id} className="w-field-md">
+        <SelectTrigger id={id} className="w-field-lg max-w-full">
           <SelectValue placeholder="Pick one" />
         </SelectTrigger>
         <SelectContent>
@@ -49,7 +49,7 @@ export function IndustryField({
 
       {(custom || value === '') && (
         <Input
-          className="w-field-md"
+          className="w-field-lg max-w-full"
           aria-label="Describe your business"
           placeholder="Dog grooming and boarding"
           value={value}

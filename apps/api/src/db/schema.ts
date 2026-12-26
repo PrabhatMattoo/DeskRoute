@@ -1,15 +1,18 @@
 import {
   boolean,
+  foreignKey,
   index,
   integer,
   uniqueIndex,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
   unique,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { DEFAULT_BOOKING_POLICY, DEFAULT_BUSINESS_HOURS } from "../domain/schemas.ts";
@@ -30,52 +33,99 @@ export const appointmentStatusEnum = pgEnum("appointment_status", [
   "cancelled",
 ]);
 
+/** Whose AI models the agent can use with a key of the owner's. */
+export const aiProviderEnum = pgEnum("ai_provider", [
+  "deepgram",
+  "elevenlabs",
+  "cartesia",
+  "openai",
+  "anthropic",
+  "google",
+  "openrouter",
+]);
+
+export type AiProvider = (typeof aiProviderEnum.enumValues)[number];
+
 export type CallOutcome = (typeof callOutcomeEnum.enumValues)[number];
 
 /** A line of the conversation. It carries no timing, since the chat's does not line up with the recording. */
 export type TranscriptEntry = { role: "user" | "assistant"; text: string };
 
 /** A shop, and everything shaping how its agent answers. */
-export const businesses = pgTable("businesses", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  name: text("name").notNull(),
-  industry: text("industry").notNull().default(""),
-  timezone: text("timezone").notNull(),
-  description: text("description").notNull().default(""),
-  /** The voice that answers. A business has exactly one, so it needs no table. */
-  agentName: text("agent_name").notNull().default(""),
-  agentGreeting: text("agent_greeting").notNull().default(""),
-  agentFarewell: text("agent_farewell").notNull().default(""),
-  agentFallback: text("agent_fallback").notNull().default(""),
-  /** Local wall clock read against `timezone`, so "we open at 9" survives DST. */
-  businessHours: jsonb("business_hours")
-    .$type<BusinessHours>()
-    .notNull()
-    .default(DEFAULT_BUSINESS_HOURS),
-  minNoticeMinutes: integer("min_notice_minutes")
-    .notNull()
-    .default(DEFAULT_BOOKING_POLICY.minNoticeMinutes),
-  maxAdvanceDays: integer("max_advance_days")
-    .notNull()
-    .default(DEFAULT_BOOKING_POLICY.maxAdvanceDays),
-  /** The owner's preference. What happens is `recordingEnabled()`. */
-  recordCalls: boolean("record_calls").notNull().default(false),
-  checklistDismissed: boolean("checklist_dismissed").notNull().default(false),
-  /** Hours are valid from creation, so this cannot tick itself off from the data. */
-  hoursSeen: boolean("hours_seen").notNull().default(false),
-  ownerId: uuid("owner_id")
-    .notNull()
-    .references(() => user.id),
-  /** The linked Google account that holds the calendar bookings go into. */
-  calendarAccountId: uuid("calendar_account_id").references(() => account.id, {
-    onDelete: "set null",
-  }),
-  calendarExternalId: text("calendar_external_id"),
-  /** Where the last look at the calendar ended, as Google names it. Null asks for everything again. */
-  calendarSyncToken: text("calendar_sync_token"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const businesses = pgTable(
+  "businesses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    industry: text("industry").notNull().default(""),
+    timezone: text("timezone").notNull(),
+    description: text("description").notNull().default(""),
+    /** The voice that answers. A business has exactly one, so it needs no table. */
+    agentName: text("agent_name").notNull().default(""),
+    agentGreeting: text("agent_greeting").notNull().default(""),
+    agentFarewell: text("agent_farewell").notNull().default(""),
+    agentFallback: text("agent_fallback").notNull().default(""),
+    /** Local wall clock read against `timezone`, so "we open at 9" survives DST. */
+    businessHours: jsonb("business_hours")
+      .$type<BusinessHours>()
+      .notNull()
+      .default(DEFAULT_BUSINESS_HOURS),
+    minNoticeMinutes: integer("min_notice_minutes")
+      .notNull()
+      .default(DEFAULT_BOOKING_POLICY.minNoticeMinutes),
+    maxAdvanceDays: integer("max_advance_days")
+      .notNull()
+      .default(DEFAULT_BOOKING_POLICY.maxAdvanceDays),
+    /** The owner's preference. What happens is `recordingEnabled()`. */
+    recordCalls: boolean("record_calls").notNull().default(false),
+    /** Hours are valid from creation, so this cannot tick itself off from the data. */
+    hoursSeen: boolean("hours_seen").notNull().default(false),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id),
+    /** The linked Google account that holds the calendar bookings go into. */
+    calendarAccountId: uuid("calendar_account_id").references(() => account.id, {
+      onDelete: "set null",
+    }),
+    calendarExternalId: text("calendar_external_id"),
+    /** Where the last look at the calendar ended, as Google names it. Null asks for everything again. */
+    calendarSyncToken: text("calendar_sync_token"),
+    /** Who does each job of the agent's. A null provider is LiveKit, and a null model its first one. */
+    speechToTextProvider: aiProviderEnum("speech_to_text_provider"),
+    speechToTextModel: text("speech_to_text_model"),
+    textToSpeechProvider: aiProviderEnum("text_to_speech_provider"),
+    textToSpeechModel: text("text_to_speech_model"),
+    voice: text("voice"),
+    languageModelProvider: aiProviderEnum("language_model_provider"),
+    languageModel: text("language_model"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  /** A job can only go to a provider whose key is saved, and that key can't be deleted under it. */
+  (table) => {
+    const savedKey: [AnyPgColumn, AnyPgColumn] = [
+      integrations.businessId,
+      integrations.provider,
+    ];
+    return [
+      foreignKey({
+        name: "businesses_speech_to_text_key_fk",
+        columns: [table.id, table.speechToTextProvider],
+        foreignColumns: savedKey,
+      }),
+      foreignKey({
+        name: "businesses_text_to_speech_key_fk",
+        columns: [table.id, table.textToSpeechProvider],
+        foreignColumns: savedKey,
+      }),
+      foreignKey({
+        name: "businesses_language_model_key_fk",
+        columns: [table.id, table.languageModelProvider],
+        foreignColumns: savedKey,
+      }),
+    ];
+  },
+);
 
 /** Its own table, so a number changes without writing to the business. */
 export const phoneNumbers = pgTable(
@@ -94,6 +144,20 @@ export const phoneNumbers = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("phone_numbers_business_idx").on(table.businessId)],
+);
+
+/** The AI providers an owner has connected. Google's access and the phone number keep homes of their own. */
+export const integrations = pgTable(
+  "integrations",
+  {
+    businessId: uuid("business_id")
+      .notNull()
+      .references((): AnyPgColumn => businesses.id, { onDelete: "cascade" }),
+    provider: aiProviderEnum("provider").notNull(),
+    encryptedKey: text("encrypted_key").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.businessId, table.provider] })],
 );
 
 /** Somebody who phoned. */

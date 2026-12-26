@@ -1,19 +1,21 @@
-import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { parseResponse } from 'hono/client'
-import { useSearchParams } from 'react-router'
+import { useQueries, useQuery } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router'
+import { Button } from '@/components/ui/button'
 import { PageContainer } from '@/layout/PageContainer'
 import { PageHeader } from '@/layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
-import { client } from '@/lib/client'
 import { calendarQuery, keys, fetchers } from '@/lib/queries'
 import { usePageReady } from '@/hooks/usePageData'
 import { formatPhone } from '@/lib/formatters'
 import type { Period } from '@/lib/types'
 import { CallStats } from './CallStats'
-import { CallsTable } from './CallsTable'
+import { CallsTable } from '@/features/calls/CallsTable'
 import { TestAgentControl } from './TestAgentControl'
 import { SetupChecklist, SetupBanner } from './SetupChecklist'
 import { setupItems } from './setup-items'
+
+/** About a day's worth, since Calls holds the rest. */
+const RECENT_CALLS = 8
 
 function isPeriod(v: string | null): v is Period {
   return v === 'today' || v === '7d' || v === '30d'
@@ -37,7 +39,6 @@ function HomeSkeleton() {
 /** Settings and metrics are fetched together, so the page paints once rather than in stages. */
 export function HomePage() {
   const [params] = useSearchParams()
-  const qc = useQueryClient()
   const raw = params.get('period')
   const period: Period = isPeriod(raw) ? raw : '30d'
 
@@ -49,14 +50,6 @@ export function HomePage() {
   })
 
   const { data: calendar } = useQuery(calendarQuery)
-
-  const dismiss = useMutation({
-    mutationFn: () =>
-      parseResponse(
-        client.admin.settings.$patch({ json: { setup: { checklistDismissed: true } } }),
-      ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.settings }),
-  })
 
   const { ready, showSkeleton } = usePageReady(settings.isPending || metrics.isPending)
 
@@ -98,13 +91,26 @@ export function HomePage() {
       ) : (
         <>
           <CallStats period={period} metrics={m} agentName={s.agent.name} />
-          {outstanding && !s.setup.checklistDismissed && (
-            <SetupBanner items={items} onDismiss={() => dismiss.mutate()} />
-          )}
+          <SetupBanner items={items} />
         </>
       )}
 
-      <CallsTable />
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">
+          Recent calls
+        </h2>
+        <Button variant="ghost" render={<Link to="/calls" />} nativeButton={false}>
+          All calls
+        </Button>
+      </div>
+      <CallsTable
+        latest={RECENT_CALLS}
+        empty={
+          <p className="py-2 text-muted-foreground">
+            No calls yet. Press Test Agent, and the first one lands here.
+          </p>
+        }
+      />
     </PageContainer>
   )
 }

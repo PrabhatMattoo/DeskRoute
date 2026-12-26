@@ -30,7 +30,7 @@ export function EmptyState({
       )}
     >
       <div className="flex max-w-sm flex-col items-start gap-3">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-sunk-1">
+        <div className="flex size-10 items-center justify-center rounded-lg bg-hover">
           <Icon className="size-5 text-muted-foreground" strokeWidth={1.75} />
         </div>
         <div>

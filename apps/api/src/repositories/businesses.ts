@@ -20,12 +20,18 @@ const businessFields = {
   minNoticeMinutes: businesses.minNoticeMinutes,
   maxAdvanceDays: businesses.maxAdvanceDays,
   recordCalls: businesses.recordCalls,
-  checklistDismissed: businesses.checklistDismissed,
   hoursSeen: businesses.hoursSeen,
   ownerId: businesses.ownerId,
   calendarAccountId: businesses.calendarAccountId,
   calendarExternalId: businesses.calendarExternalId,
   calendarSyncToken: businesses.calendarSyncToken,
+  speechToTextProvider: businesses.speechToTextProvider,
+  speechToTextModel: businesses.speechToTextModel,
+  textToSpeechProvider: businesses.textToSpeechProvider,
+  textToSpeechModel: businesses.textToSpeechModel,
+  voice: businesses.voice,
+  languageModelProvider: businesses.languageModelProvider,
+  languageModel: businesses.languageModel,
 } as const;
 
 /** A business as every route reads it. */
@@ -83,7 +89,6 @@ export async function updateBusiness(
       | "minNoticeMinutes"
       | "maxAdvanceDays"
       | "recordCalls"
-      | "checklistDismissed"
       | "hoursSeen"
       | "timezone"
     >

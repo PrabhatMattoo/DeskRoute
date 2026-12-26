@@ -9,30 +9,27 @@ import { client } from '@/lib/client'
 import { keys } from '@/lib/queries'
 import type { AgentProfile, AppSettings } from '@/lib/api-types'
 import { Section, Row } from '@/components/ui/settings-list'
-import { SaveBar } from './SaveBar'
+import { SaveBar } from '@/components/ui/save-bar'
+import { SettingsPage } from './SettingsPage'
 import { useServerSeed } from './useServerSeed'
 
 interface Phrase {
   field: keyof AgentProfile
   title: string
-  description: string
 }
 
 const PHRASES: Phrase[] = [
   {
     field: 'greeting',
     title: 'Greeting',
-    description: 'Your agent opens every call with the greeting.',
   },
   {
     field: 'farewell',
-    title: 'Farewell',
-    description: 'How your agent signs off when a call ends normally.',
+    title: 'Goodbye',
   },
   {
     field: 'fallback',
-    title: 'When your agent cannot answer',
-    description: 'Said to the caller before the question reaches Escalations.',
+    title: "When it can't answer",
   },
 ]
 
@@ -82,10 +79,10 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
   })
 
   return (
-    <div>
+    <SettingsPage title="Agent" description="Who answers, and what they say">
       <Section
         title="Before your greeting"
-        lede="Your agent says this first on every call. The wording is fixed."
+        lede="Said first on every call. The wording is fixed."
       >
         <li className="p-4">
           <p className="leading-relaxed text-foreground">
@@ -95,14 +92,10 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
       </Section>
 
       <Section title="Your agent">
-        <Row
-          title="Agent name"
-          description="The name your agent gives when a caller asks who is speaking."
-          htmlFor="agent-name"
-        >
+        <Row title="Name" htmlFor="agent-name">
           <Input
             id="agent-name"
-            className="w-field-md"
+            className="w-field-lg max-w-full"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
           />
@@ -111,8 +104,8 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
           title="Record calls"
           description={
             settings.business.storageConfigured
-              ? 'Keeps the audio, and changes what your agent says at the start of a call.'
-              : 'Your server stores no audio yet, so nothing is recorded.'
+              ? 'Callers hear that the call is recorded'
+              : 'This server has no storage for recordings yet'
           }
         >
           <Switch
@@ -127,18 +120,9 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
         </Row>
       </Section>
 
-      <Section
-        title="What your agent says"
-        lede="Write each phrase the way you would say it out loud."
-      >
-        {PHRASES.map(({ field, title, description }) => (
-          <Row
-            key={field}
-            title={title}
-            description={description}
-            htmlFor={`agent-${field}`}
-            stacked
-          >
+      <Section title="What your agent says">
+        {PHRASES.map(({ field, title }) => (
+          <Row key={field} title={title} htmlFor={`agent-${field}`} stacked>
             <Textarea
               id={`agent-${field}`}
               value={form[field]}
@@ -155,6 +139,6 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
         onSave={() => save.mutate()}
         onDiscard={() => setForm(settings.agent)}
       />
-    </div>
+    </SettingsPage>
   )
 }

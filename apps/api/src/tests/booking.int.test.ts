@@ -1,19 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { db } from "../db/client.ts";
-import { appointments } from "../db/schema.ts";
-import { stopClock } from "./helpers/clock.ts";
-import { makeAppointment } from "./helpers/factories.ts";
+import { stopClock, TEN_TO_ELEVEN } from "./helpers/clock.ts";
+import { makeAppointment, makeCalendarAppointment, rowsOf } from "./helpers/factories.ts";
 import { fakeGoogle } from "./helpers/fake-google.ts";
 import { runJobs } from "./helpers/jobs.ts";
-import { makeOpenBusiness, openCall } from "./helpers/calls.ts";
+import { CALLER, makeOpenBusiness, openCall } from "./helpers/calls.ts";
 
 stopClock();
 
-/** Ten o'clock the day after. */
-const TEN = "2026-10-08T14:00:00.000Z";
+const TEN = TEN_TO_ELEVEN.startTime.toISOString();
 
-const rows = () => db.select().from(appointments);
+const rows = rowsOf.appointments;
 
 async function setUp() {
   const google = fakeGoogle();
@@ -31,6 +28,20 @@ async function setUp() {
   const times = async (asked = "date=2026-10-08") =>
     (await call.send("GET", `/times?serviceId=${service.id}&${asked}`)).json();
   return { google, business, service, number, call, book, times };
+}
+
+/** This caller has already booked ten o'clock, and it is in the calendar. */
+async function withBooking() {
+  const all = await setUp();
+  const { id, eventId } = await makeCalendarAppointment(all.google, all.business.id, {
+    ...TEN_TO_ELEVEN,
+    callId: all.call.callId,
+    callerPhone: CALLER,
+    callerName: "Dana",
+    serviceId: all.service.id,
+    serviceName: all.service.name,
+  });
+  return { ...all, id, eventId };
 }
 
 describe("finding times", () => {
@@ -232,16 +243,13 @@ describe("moving a booking", () => {
   const HALF_PAST_TEN = "2026-10-08T14:30:00.000Z";
 
   async function booked() {
-    const all = await setUp();
-    const id = randomUUID();
-    await all.book(TEN, id);
-    await runJobs();
+    const all = await withBooking();
     const move = async (start: string) => {
       const sent = { serviceId: all.service.id, start };
-      const res = await all.call.send("PUT", `/appointments/${id}/time`, sent);
+      const res = await all.call.send("PUT", `/appointments/${all.id}/time`, sent);
       return (await res.json()).status as string;
     };
-    return { ...all, id, move };
+    return { ...all, move };
   }
 
   /** Its own time is busy in both calendars, and must not stand in its way. */
@@ -285,10 +293,7 @@ describe("moving a booking", () => {
 
 describe("cancelling", () => {
   it("frees the time in the database at once, and in the calendar once Google answers", async () => {
-    const { google, call, book } = await setUp();
-    const id = randomUUID();
-    await book(TEN, id);
-    await runJobs();
+    const { google, call, book, id } = await withBooking();
     google.down.add("write");
 
     await call.send("POST", `/appointments/${id}/cancel`);
@@ -302,10 +307,12 @@ describe("cancelling", () => {
 
   /** Saying "requested" here would promise the caller something nobody saved. */
   it("is not undone by the old request arriving again", async () => {
-    const { call, book } = await setUp();
-    const id = randomUUID();
-    await book(TEN, id);
-    await call.send("POST", `/appointments/${id}/cancel`);
+    const { business, call, book } = await setUp();
+    const { id } = await makeAppointment(business.id, {
+      ...TEN_TO_ELEVEN,
+      callId: call.callId,
+      status: "cancelled",
+    });
 
     expect(await book(TEN, id)).toBe("not-offered");
     expect(await rows()).toMatchObject([{ status: "cancelled" }]);

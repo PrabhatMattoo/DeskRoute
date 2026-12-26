@@ -6,7 +6,7 @@ import { send, signUpOwner } from "./helpers/signed-in.ts";
 describe("changing settings", () => {
   it("changes only what was sent", async () => {
     const { ownerId, cookie } = await signUpOwner();
-    const { id } = await makeBusiness({ ownerId, checklistDismissed: true });
+    const { id } = await makeBusiness({ ownerId, agentName: "Ava" });
 
     const res = await send(
       "PATCH",
@@ -17,7 +17,7 @@ describe("changing settings", () => {
 
     expect(res.status).toBe(200);
     expect(await getBusinessById(id)).toMatchObject({
-      checklistDismissed: true,
+      agentName: "Ava",
       hoursSeen: true,
     });
   });

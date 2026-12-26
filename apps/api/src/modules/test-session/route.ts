@@ -1,13 +1,19 @@
 import { Hono } from "hono";
 import { AccessToken } from "livekit-server-sdk";
 import { RoomConfiguration, RoomAgentDispatch } from "@livekit/protocol";
+import { ApiError } from "../../api-error.ts";
 import type { BusinessEnv } from "../../types.ts";
 import { env } from "../../env.ts";
 import { AGENT_NAME } from "../../providers/phone-line.ts";
+import { jobsWithNobody } from "../../repositories/integrations.ts";
 
 /** A room to talk to the agent in from the browser, and a token that says which business it answers for. */
 export const testSession = new Hono<BusinessEnv>().post("/", async (c) => {
-  const businessId = c.get("business").id;
+  const business = c.get("business");
+  if (jobsWithNobody(business).length > 0) {
+    throw new ApiError(400, "Your agent has no AI models yet. Connect a provider first.");
+  }
+  const businessId = business.id;
   const roomName = `test-${businessId}-${Date.now()}`;
 
   const at = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {

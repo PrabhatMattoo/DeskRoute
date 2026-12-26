@@ -1,15 +1,18 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { symmetricEncrypt } from "better-auth/crypto";
 import { CALENDAR_SCOPES } from "../../providers/calendar.ts";
+import type { fakeGoogle } from "./fake-google.ts";
 import { account, user } from "../../db/auth-schema.ts";
 import { db } from "../../db/client.ts";
 import {
   businesses,
   calls,
   appointments,
+  integrations,
   questions,
   services,
   phoneNumbers,
+  type AiProvider,
 } from "../../db/schema.ts";
 import { env } from "../../env.ts";
 
@@ -93,7 +96,7 @@ export async function makeQuestion(
   return rows[0]!;
 }
 
-/** Booked and already in Google, unless told otherwise. */
+/** Booked and already written to Google, unless told otherwise. */
 export async function makeAppointment(
   businessId: string,
   overrides: Partial<typeof appointments.$inferInsert> = {},
@@ -113,6 +116,48 @@ export async function makeAppointment(
     })
     .returning();
   return rows[0]!;
+}
+
+/** An appointment whose event stands in the calendar as well. */
+export async function makeCalendarAppointment(
+  google: ReturnType<typeof fakeGoogle>,
+  businessId: string,
+  overrides: Parameters<typeof makeAppointment>[1] = {},
+) {
+  const row = await makeAppointment(businessId, overrides);
+  const eventId = row.id.replaceAll("-", "");
+  google.add(
+    eventId,
+    (row.blockStart ?? row.startTime)!.toISOString(),
+    (row.blockEnd ?? row.endTime)!.toISOString(),
+  );
+  return { ...row, eventId };
+}
+
+export async function makeCall(
+  businessId: string,
+  overrides: Partial<typeof calls.$inferInsert> = {},
+) {
+  const rows = await db
+    .insert(calls)
+    .values({ businessId, roomName: "room-1", ...overrides })
+    .returning();
+  return rows[0]!;
+}
+
+/** A provider's key, encrypted as the owner's own would be, and the jobs the provider was given. */
+export async function makeProviderKey(
+  businessId: string,
+  provider: AiProvider,
+  key: string,
+  jobs: Partial<typeof businesses.$inferInsert> = {},
+) {
+  const encryptedKey = await symmetricEncrypt({ key: env.BETTER_AUTH_SECRET, data: key });
+  await db.insert(integrations).values({ businessId, provider, encryptedKey });
+  await db
+    .update(businesses)
+    .set({ ...jobs, updatedAt: new Date() })
+    .where(eq(businesses.id, businessId));
 }
 
 export async function makeService(

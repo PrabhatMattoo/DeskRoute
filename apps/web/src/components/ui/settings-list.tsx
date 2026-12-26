@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 const MEASURE = 'max-w-[62ch]'
 
 interface SectionProps {
-  title: string
+  /** Omit it for the only section on a page, which the page's title names already. */
+  title?: string
   /** One line. Omit it when the rows already say what the section is. */
   lede?: string
   /** A control for the section as a whole, on the heading row. */
@@ -27,16 +28,21 @@ export function Section({
 }: SectionProps) {
   return (
     <section className={cn('mb-8', className)}>
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">
-          {title}
-        </h2>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
+      {title && (
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            {title}
+          </h2>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+      )}
       {lede && <p className={cn('mt-1 mb-3 text-muted-foreground', MEASURE)}>{lede}</p>}
       {/* A card round nothing is furniture, and the heading's button says what to do. */}
       {!empty && (
-        <ul className={cn('rounded-xl bg-card shadow-control', lede ? '' : 'mt-3')}>
+        <ul
+          data-ground="card"
+          className={cn('rounded-xl bg-card shadow-control', title && !lede && 'mt-3')}
+        >
           {children}
         </ul>
       )}
@@ -46,7 +52,7 @@ export function Section({
 
 interface RowProps {
   title: string
-  /** One line, always. If it needs two, the setting needs a better name. */
+  /** Only a rule or a consequence the title can't carry, in one line. */
   description?: string
   /** The control. Omit it for a row that only carries an action. */
   children?: React.ReactNode
@@ -57,21 +63,26 @@ interface RowProps {
 
 /** Beside the label, or under it. Both rows read from this, so neither drifts. */
 function layout(stacked?: boolean) {
-  return stacked ? 'flex flex-col gap-2' : 'flex items-center justify-between gap-5'
+  return stacked
+    ? 'flex flex-col gap-2'
+    : 'flex flex-wrap items-center justify-between gap-x-5 gap-y-2'
 }
 
 function RowContent({ title, description, children, stacked, htmlFor }: RowProps) {
   return (
     <>
-      <div className="min-w-0">
-        <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
+      <div className={cn('min-w-0', !stacked && 'flex-1 basis-32')}>
+        <label
+          htmlFor={htmlFor}
+          className="block w-fit text-sm font-medium text-foreground"
+        >
           {title}
         </label>
         {description && (
           <p className={cn('mt-0.5 text-muted-foreground', MEASURE)}>{description}</p>
         )}
       </div>
-      {children && (stacked ? children : <div className="shrink-0">{children}</div>)}
+      {children && (stacked ? children : <div className="max-w-full">{children}</div>)}
     </>
   )
 }
@@ -85,7 +96,8 @@ export function Row(props: RowProps) {
     <li
       className={cn(
         layout(props.stacked),
-        'border-t border-border/60 p-4 first:border-t-0',
+        // The line stops short of the card's edge, where the text begins and ends.
+        'mx-4 border-t border-border py-4 first:border-t-0',
       )}
     >
       <RowContent {...props} />

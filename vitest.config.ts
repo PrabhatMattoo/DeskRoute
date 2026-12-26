@@ -14,9 +14,6 @@ const env = {
   LIVEKIT_API_SECRET: "test-secret",
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
-  LLM_MODEL: "anthropic/claude-haiku-4.5",
-  OPENROUTER_API_KEY: "test-key",
-  OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
 };
 
 const INTEGRATION = "**/*.int.test.ts";
@@ -32,7 +29,7 @@ const database = {
 
 /** These come from the agent's own settings, since the conversations are held with the real model. */
 const withoutModels = Object.fromEntries(
-  Object.entries(env).filter(([name]) => !/^(LIVEKIT|LLM|OPENROUTER)_/.test(name)),
+  Object.entries(env).filter(([name]) => !name.startsWith("LIVEKIT_")),
 );
 
 export default defineConfig({

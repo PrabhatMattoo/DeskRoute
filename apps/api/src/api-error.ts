@@ -1,4 +1,4 @@
-type RefusalStatus = 400 | 401 | 404 | 409 | 413;
+type RefusalStatus = 400 | 401 | 404 | 409 | 413 | 503;
 
 /** Where in the request a value was refused: a JSON pointer in a body, a name in a query. */
 export type FieldLocation = { pointer: string } | { parameter: string };

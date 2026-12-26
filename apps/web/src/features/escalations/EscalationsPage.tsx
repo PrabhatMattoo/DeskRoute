@@ -25,7 +25,7 @@ export function EscalationsPage() {
     <PageContainer className="flex flex-1 flex-col">
       <PageHeader
         title="Escalations"
-        description="Questions your agent couldn't answer, and the answers it has learned."
+        description="Questions your agent couldn't answer"
       />
       <FilterPills
         options={TABS}

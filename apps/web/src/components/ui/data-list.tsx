@@ -31,9 +31,11 @@ interface DataListProps<T> {
 
 const HIDE = { sm: 'hidden @md:grid', md: 'hidden @xl:grid' } as const
 
-function track<T>(columns: Column<T>[]): string {
-  return columns.map((c) => c.width).join(' ')
-}
+const tracks = (columns: { width: string }[]) => columns.map((c) => c.width).join(' ')
+
+/** A hidden cell gives up its track too, or the cells after it move into the wrong ones. */
+const GRID =
+  'grid grid-cols-(--cols-narrow) gap-3 @md:grid-cols-(--cols-medium) @xl:grid-cols-(--cols)'
 
 /**
  * One list for calls and questions, which are the same object at different
@@ -46,16 +48,16 @@ export function DataList<T>({
   href,
   rowLabel,
 }: DataListProps<T>) {
-  const cols = track(columns)
+  const cols = {
+    '--cols': tracks(columns),
+    '--cols-medium': tracks(columns.filter((c) => c.hideUnder !== 'md')),
+    '--cols-narrow': tracks(columns.filter((c) => !c.hideUnder)),
+  } as React.CSSProperties
 
   return (
     <div className="@container">
-      <div role="table" className="[--row:34px]" style={{ ['--cols' as string]: cols }}>
-        <div
-          role="row"
-          className="sticky top-0 z-(--z-sticky) grid gap-3 bg-stage px-2.5 pb-1.5 text-muted-foreground"
-          style={{ gridTemplateColumns: cols }}
-        >
+      <div role="table" className="[--row:34px]" style={cols}>
+        <div role="row" className={cn(GRID, 'px-2.5 pb-1.5 text-muted-foreground')}>
           {columns.map((c) => (
             <span
               key={c.key}
@@ -94,8 +96,7 @@ export function DataList<T>({
                   <div
                     key={rowKey(row)}
                     role="row"
-                    className="grid h-(--row) items-center gap-3 rounded-lg px-2.5"
-                    style={{ gridTemplateColumns: cols }}
+                    className={cn(GRID, 'h-(--row) items-center rounded-lg px-2.5')}
                   >
                     {cells}
                   </div>
@@ -107,8 +108,10 @@ export function DataList<T>({
                   key={rowKey(row)}
                   to={href(row)}
                   aria-label={rowLabel?.(row)}
-                  className="grid h-(--row) items-center gap-3 rounded-lg px-2.5 hover:bg-hover active:bg-active"
-                  style={{ gridTemplateColumns: cols }}
+                  className={cn(
+                    GRID,
+                    'h-(--row) items-center rounded-lg px-2.5 hover:bg-hover active:bg-active',
+                  )}
                 >
                   {cells}
                 </Link>

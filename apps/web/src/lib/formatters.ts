@@ -1,5 +1,7 @@
 /** In the business's timezone, because the agent quotes callers in `businesses.timezone`. */
 
+import type { Period } from './types'
+
 /** US/CA E.164. Numbers from other regions fall through to their raw string. */
 export function formatPhone(e164: string): string {
   const digits = e164.replace(/\D/g, '')
@@ -46,6 +48,12 @@ export function relativeDay(iso: string, timeZone?: string, now = new Date()): s
     day: 'numeric',
     timeZone,
   })
+}
+
+export const PERIOD_NAMES: Record<Period, string> = {
+  today: 'Today',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
 }
 
 /** "1m 23s" or "45s". Null while a call is still running. */

@@ -1,6 +1,5 @@
 import { llm } from "@livekit/agents";
-import type { TranscriptEntry } from "../api.ts";
-import { env } from "../env.ts";
+import type { OpenedCall, TranscriptEntry } from "../api.ts";
 import { buildLLM } from "./pipeline.ts";
 
 const SUMMARY_PROMPT = `Summarize this phone call in 3-4 sentences. Focus on:
@@ -14,6 +13,7 @@ const MIN_SUMMARY_ENTRIES = 3;
 /** Empty when too little was said. */
 export async function generateCallSummary(
   transcript: TranscriptEntry[],
+  languageModel: OpenedCall["models"]["languageModel"],
 ): Promise<string> {
   if (transcript.length < MIN_SUMMARY_ENTRIES) return "";
 
@@ -21,7 +21,7 @@ export async function generateCallSummary(
     .map((entry) => `${entry.role === "user" ? "Caller" : "Agent"}: ${entry.text}`)
     .join("\n");
 
-  const model = buildLLM();
+  const model = buildLLM(languageModel);
 
   const chatCtx = llm.ChatContext.empty();
   chatCtx.addMessage({ role: "system", content: SUMMARY_PROMPT });
@@ -33,7 +33,7 @@ export async function generateCallSummary(
       text += chunk.delta?.content ?? "";
     }
     // Some providers answer with nothing and no error, as OpenRouter does without credits.
-    if (!text.trim()) throw new Error(`${env.LLM_MODEL} returned no summary`);
+    if (!text.trim()) throw new Error(`${languageModel.model} returned no summary`);
     return text.trim();
   } finally {
     await model.aclose().catch(() => {});

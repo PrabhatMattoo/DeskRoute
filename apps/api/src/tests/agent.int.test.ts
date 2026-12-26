@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db } from "../db/client.ts";
 import { callers, calls, phoneNumbers, questions } from "../db/schema.ts";
-import { makeAppointment, makeService } from "./helpers/factories.ts";
+import { makeAppointment, makeProviderKey, makeService } from "./helpers/factories.ts";
 import {
   AGENT_API_KEY,
   CALLER,
@@ -30,6 +30,29 @@ describe("opening a call", () => {
       business: { id: business.id, name: "Dana's Salon", takesBookings: true },
       services: [{ name: "Colour" }],
       caller: { phone: CALLER, name: null },
+    });
+  });
+
+  it("gives the agent the owner's own choice with its key, and LiveKit for the rest", async () => {
+    const { business, number } = await makeOpenBusiness();
+    await makeProviderKey(business.id, "deepgram", "the-whole-key", {
+      speechToTextProvider: "deepgram",
+      speechToTextModel: "nova-2-general",
+    });
+
+    const { models } = await openCall(number);
+
+    expect(models).toMatchObject({
+      // Deepgram refuses the whole call when an older model is sent names.
+      speechToText: {
+        provider: "deepgram",
+        model: "nova-2-general",
+        key: "the-whole-key",
+        learnsNames: false,
+      },
+      // Without it this model books what nobody agreed to, and hangs up on callers.
+      languageModel: { provider: null, key: null, reasoning: "low" },
+      textToSpeech: { provider: null, key: null, voice: expect.any(String) },
     });
   });
 

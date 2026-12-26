@@ -63,14 +63,14 @@ describe("a business's phone number", () => {
   });
 
   it("takes only DeskRoute's own trunk with it when it is removed", async () => {
-    const { livekit, connect, remove, saved } = await setUp();
-    await connect(NUMBER);
-    await remove();
-    expect(livekit.trunks).toEqual([]);
-
+    const { livekit, business, remove, saved } = await setUp();
+    await makePhoneNumber(business.id, { e164: NUMBER });
     const byHand = { sipTrunkId: "ST_hand", name: "Office", numbers: [NUMBER] };
-    livekit.trunks = [byHand];
-    await connect(NUMBER);
+    livekit.trunks = [
+      { sipTrunkId: "ST_ours", name: `DeskRoute ${NUMBER}`, numbers: [NUMBER] },
+      byHand,
+    ];
+
     await remove();
 
     expect(livekit.trunks).toEqual([byHand]);

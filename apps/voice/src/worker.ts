@@ -5,7 +5,12 @@ import { log } from "./log.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
 import { startCall, type Call } from "./receptionist/call.ts";
 import { endCall } from "./session/end-call.ts";
-import { buildKeyterms, buildSessionConfig } from "./session/pipeline.ts";
+import {
+  buildInputOptions,
+  buildSessionOptions,
+  buildSpareVoice,
+  namesToHear,
+} from "./session/pipeline.ts";
 import { replyTimesOf } from "./session/reply-times.ts";
 import { hangUpOnSilence } from "./session/silence.ts";
 import { whoIsCalling } from "./session/who-is-calling.ts";
@@ -26,12 +31,11 @@ type ProcessData = { live?: LiveCall };
 
 /** Says one sentence and hangs up, so a caller never hears silence. */
 async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise<void> {
-  const { sessionOptions, inputOptions } = buildSessionConfig({ isTest });
-  const session = new voice.AgentSession(sessionOptions);
+  const session = new voice.AgentSession({ tts: buildSpareVoice() });
   await session.start({
     agent: new voice.Agent({ instructions: "" }),
     room: ctx.room,
-    inputOptions,
+    inputOptions: buildInputOptions(isTest),
     record: false,
   });
   await session.say(CANNOT_ANSWER, { allowInterruptions: false }).waitForPlayout();
@@ -46,18 +50,23 @@ function followSpeech(session: voice.AgentSession, call: Call): void {
   session.on(voice.AgentSessionEventTypes.AgentFalseInterruption, () => {
     call.log.warn("Stopped speaking for something other than the caller");
   });
-  session.on(voice.AgentSessionEventTypes.Error, ({ error, source }) => {
+  session.on(voice.AgentSessionEventTypes.Error, ({ error }) => {
     call.log.error(
       {
         err: "error" in error ? error.error : error,
         type: error.type,
-        source: String(source?.label ?? "unknown"),
+        source: error.label,
         recoverable: error.recoverable,
       },
       "Failed in the speech pipeline",
     );
+    if (error.recoverable) return;
     // LiveKit has already tried again by itself, and ends the call after a few of these.
-    if (error.type === "llm_error" && !error.recoverable) session.say(SAY_AGAIN);
+    if (error.type === "llm_error") session.say(SAY_AGAIN);
+    // Without a voice there is only silence, so the caller is let go to ring again.
+    if (error.type === "tts_error") {
+      session.shutdown({ drain: false, reason: voice.CloseReason.ERROR });
+    }
   });
 }
 
@@ -84,14 +93,11 @@ export default defineAgent<ProcessData>({
       return;
     }
 
-    const { sessionOptions, inputOptions } = buildSessionConfig({
-      isTest,
-      keyterms: buildKeyterms(
-        call.business.name,
-        call.services.map((s) => s.name),
-      ),
-    });
-    const session = new voice.AgentSession(sessionOptions);
+    const names = namesToHear(
+      call.business.name,
+      call.services.map((s) => s.name),
+    );
+    const session = new voice.AgentSession(buildSessionOptions(call.models, names));
     const live: LiveCall = { call, session, closeReason: null };
     ctx.proc.userData.live = live;
 
@@ -106,7 +112,7 @@ export default defineAgent<ProcessData>({
     await session.start({
       agent: new ReceptionistAgent(call),
       room: ctx.room,
-      inputOptions,
+      inputOptions: buildInputOptions(isTest),
       // Left out, the LiveKit project's own setting decides, and could upload audio.
       record: false,
     });

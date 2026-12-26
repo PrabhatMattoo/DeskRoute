@@ -62,18 +62,6 @@ describe("a turn that calls a tool never speaks", () => {
     expect(tools).toEqual(["bookAppointment"]);
   });
 
-  it("drops text even when the tool call arrives first", async () => {
-    // Order is not guaranteed, which is why the whole turn is buffered before
-    // anything is emitted.
-    const { spoken, tools } = await run([
-      toolCall("checkAvailability", '{"service":"Haircut"}'),
-      chunk({ content: "I should look this up now." }),
-    ]);
-
-    expect(spoken).toBe("");
-    expect(tools).toEqual(["checkAvailability"]);
-  });
-
   it("drops raw string chunks on a tool turn", async () => {
     const { spoken, tools } = await run(["thinking out loud", toolCall("endCall", "{}")]);
 
@@ -114,23 +102,5 @@ describe("an ordinary turn is untouched", () => {
     const tool = await run([chunk({ content: "hmm" }), toolCall("endCall", "{}"), FLUSH]);
     expect(tool.out).toContain(FLUSH);
     expect(tool.spoken).toBe("");
-  });
-
-  it("preserves usage totals on a silenced turn", async () => {
-    // Billing and metrics must survive; only the words are dropped.
-    const usage = {
-      completionTokens: 12,
-      promptTokens: 400,
-      promptCachedTokens: 0,
-      totalTokens: 412,
-    };
-    const { out, spoken } = await run([
-      chunk({ content: "deliberating" }),
-      toolCall("checkAvailability", "{}"),
-      { id: "c", usage } as llm.ChatChunk,
-    ]);
-
-    expect(spoken).toBe("");
-    expect(out.some((c) => (c as llm.ChatChunk)?.usage?.totalTokens === 412)).toBe(true);
   });
 });

@@ -62,7 +62,7 @@ export function AnswerDrawer({
       removeLabel="Delete answer"
     >
       <label htmlFor="answer" className="mb-2 block font-medium text-foreground">
-        Your answer
+        Answer
       </label>
       <Textarea
         id="answer"
@@ -75,8 +75,8 @@ export function AnswerDrawer({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Delete this answer?"
-        description="Your agent stops using the answer, and the next caller who asks is passed to you. You can't undo this."
+        title="Delete answer"
+        description="The next caller who asks is passed to you. This can't be undone."
         confirmLabel="Delete"
         variant="destructive"
         onConfirm={async () => {

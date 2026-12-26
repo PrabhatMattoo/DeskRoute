@@ -24,7 +24,7 @@ export const OTHER_CALENDAR = { id: "other@example.com", summary: "Other" };
 const refusal = (code: number) => Response.json({ error: { code } }, { status: code });
 
 /** Stands in for Google at `fetch`. `calendar.live.test.ts` holds it to what the real one answers. */
-export function fakeGoogle({ letThrough = "" } = {}) {
+export function fakeGoogle({ letThrough }: { letThrough?: RegExp } = {}) {
   /** Every event by calendar and id. A deleted one stays, as it does at Google. */
   const calendars = new Map<string, Map<string, Stored>>();
   let version = 0;
@@ -131,7 +131,7 @@ export function fakeGoogle({ letThrough = "" } = {}) {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.hostname === "oauth2.googleapis.com") return google.renew();
     if (url.hostname === "www.googleapis.com") return calendar(url, init);
-    if (letThrough && url.hostname.endsWith(letThrough)) return realFetch(input, init);
+    if (letThrough?.test(url.hostname)) return realFetch(input, init);
     throw new Error(`a test reached ${url.hostname}`);
   });
   onTestFinished(() => void vi.unstubAllGlobals());

@@ -19,7 +19,10 @@ export function ExtraTime({ before, after, onChange }: ExtraTimeProps) {
 
   if (!shown) {
     return (
-      <SubRow title="Extra time" description="Calendar time held either side.">
+      <SubRow
+        title="Extra time"
+        description="Held in the calendar, and never mentioned to callers"
+      >
         <Button variant="outline" size="sm" onClick={() => onChange(15, 0)}>
           <Plus />
           Add extra time
@@ -29,7 +32,11 @@ export function ExtraTime({ before, after, onChange }: ExtraTimeProps) {
   }
 
   return (
-    <SubRow title="Extra time" description="Never said to the caller." stacked>
+    <SubRow
+      title="Extra time"
+      description="Held in the calendar, and never mentioned to callers"
+      stacked
+    >
       <div className="flex items-center gap-2">
         <NumberField
           label="Minutes held before the appointment"
