@@ -22,8 +22,7 @@
     "test:conversations": "node --env-file=.env node_modules/vitest/vitest.mjs run --project=conversations",
     "db:up": "docker compose up -d --wait",
     "db:generate": "pnpm -F api db:generate",
-    "db:migrate": "pnpm -F api db:migrate",
-    "reset-password": "pnpm -F api reset-password"
+    "db:migrate": "pnpm -F api db:migrate"
   },
   "devDependencies": {
     "concurrently": "10.1.0",

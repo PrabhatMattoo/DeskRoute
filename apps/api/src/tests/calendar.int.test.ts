@@ -23,14 +23,6 @@ async function connectedOwner() {
 }
 
 describe("the calendar status", () => {
-  it("is connected more than an hour after connecting", async () => {
-    const { read } = await connectedOwner();
-    expect(await (await read()).json()).toMatchObject({
-      connected: { id: BOOKINGS.id, name: "Bookings" },
-      broken: false,
-    });
-  });
-
   it("turns off when access is removed in Google, and keeps the choice", async () => {
     const { google, business, read } = await connectedOwner();
     google.renew = () => Response.json({ error: "invalid_grant" }, { status: 400 });

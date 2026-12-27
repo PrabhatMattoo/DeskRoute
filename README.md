@@ -70,7 +70,7 @@ This starts Postgres, the API, the agent and the dashboard. Open http://localhos
 
 Set up your business and connect your calendar, and then you can talk to your agent from the browser. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
 
-If you lose your password, `pnpm reset-password` sets a new one.
+Keep your password somewhere safe, because DeskRoute has no way to reset it.
 
 ## Built with
 

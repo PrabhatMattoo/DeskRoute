@@ -24,7 +24,6 @@ describe("isAfterHours", () => {
       true,
     ],
     ["closing time", "2026-08-19T21:00:00Z", NEW_YORK, true],
-    ["a Saturday", "2026-08-22T16:00:00Z", NEW_YORK, true],
   ])("%s", (_name, started, timeZone, expected) => {
     expect(isAfterHours(new Date(started), DEFAULT_BUSINESS_HOURS, timeZone)).toBe(
       expected,

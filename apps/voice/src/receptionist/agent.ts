@@ -26,12 +26,19 @@ export class ReceptionistAgent extends voice.Agent {
     });
   }
 
-  /** LiveKit copies the conversation before it stores a reply the caller cut short (agents-js#2438), so the model would not know what it had said. */
-  override async onUserTurnCompleted(turn: llm.ChatContext): Promise<void> {
-    const cutShort = [...this.unfinished].filter(({ interrupted }) => interrupted);
-    await Promise.all(cutShort.map((speech) => speech.waitForPlayout()));
+  /** LiveKit lets a reply whose tool is still running carry on, and copies the conversation before that reply is stored (agents-js#2438). */
+  override async onUserTurnCompleted(
+    turn: llm.ChatContext,
+    message: llm.ChatMessage,
+  ): Promise<void> {
+    // The reply LiveKit has already begun for this turn is not scheduled yet.
+    const earlier = [...this.unfinished].filter(({ scheduled }) => scheduled);
+    for (const speech of earlier) if (speech.allowInterruptions) speech.interrupt();
+    await Promise.all(earlier.map((speech) => speech.waitForPlayout()));
     const known = new Set(turn.items.map(({ id }) => id));
     turn.insert(this.chatCtx.items.filter(({ id }) => !known.has(id)));
+    // LiveKit orders the conversation by time, and these words answer all of the above.
+    message.createdAt = Date.now();
   }
 
   /** Every spoken word passes through here, which is where the turn rule holds. */

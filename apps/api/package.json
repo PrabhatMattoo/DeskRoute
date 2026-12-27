@@ -12,7 +12,6 @@
     "start": "node src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file=../../.env src/db/migrate.ts",
-    "reset-password": "node --env-file-if-exists=../../.env src/reset-password.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

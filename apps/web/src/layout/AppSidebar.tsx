@@ -69,8 +69,8 @@ function SettingsItem({ pathname, onLeave }: { pathname: string; onLeave: () => 
         <span>Settings</span>
         <ChevronRight
           className={cn(
-            '-ml-1 transition-transform md:opacity-0 md:group-focus-within/menu-item:opacity-100 md:group-hover/menu-item:opacity-100',
-            isShown && 'rotate-90',
+            '-ml-1 transition-transform',
+            isShown ? 'rotate-90' : 'md:opacity-0 md:group-hover/menu-item:opacity-100',
           )}
         />
       </SidebarMenuButton>

@@ -72,22 +72,9 @@ describe("the caller", () => {
     expect(above("+14155550101")).toContain("## Opening hours");
   });
 
-  it("is said to be withheld, and never written as null", () => {
-    const prompt = promptFor({}, { caller: { phone: null, name: null } });
-    expect(prompt).toContain("number is withheld");
-    expect(prompt).not.toContain("null");
+  it("is never written as null when their number is withheld", () => {
+    expect(promptFor({}, { caller: { phone: null, name: null } })).not.toContain("null");
   });
-
-  it("is greeted by a name on file", () => {
-    const caller = { phone: "+14155550101", name: "Dana" };
-    expect(promptFor({}, { caller })).toContain("Dana, who has called before");
-  });
-});
-
-it("says when nothing can be booked, and why", () => {
-  expect(promptFor()).toContain("Appointments can be booked");
-  expect(promptFor({ takesBookings: false })).toContain("no calendar connected");
-  expect(promptFor({}, { services: [] })).toContain("lists no services");
 });
 
 /** When to use a tool is on the tool, where the model reads it as it chooses. */

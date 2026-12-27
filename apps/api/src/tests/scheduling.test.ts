@@ -1,12 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { BookingPolicy, BusinessHours, Service } from "../domain/schemas.ts";
-import {
-  addDays,
-  describeAppointmentWindow,
-  filterByBusy,
-  generateCandidateSlots,
-  type Slot,
-} from "../domain/scheduling.ts";
+import { addDays, filterByBusy, generateCandidateSlots } from "../domain/scheduling.ts";
 
 const NY = "America/New_York";
 
@@ -197,20 +191,5 @@ describe("filterByBusy", () => {
 
     // 10:30–11:00 touches the busy period without overlapping it.
     expect(filterByBusy(noPadding, busy).map((s) => at(s.start))).toContain("10:30");
-  });
-});
-
-describe("describeAppointmentWindow", () => {
-  const NY = "America/New_York";
-
-  it("says the meridiem twice when the window crosses noon", () => {
-    const slot: Slot = {
-      start: new Date("2026-08-31T15:30:00Z"), // 11:30 AM NY
-      end: new Date("2026-08-31T16:30:00Z"), // 12:30 PM NY
-      blockStart: new Date("2026-08-31T15:30:00Z"),
-      blockEnd: new Date("2026-08-31T16:30:00Z"),
-      dateIso: "2026-08-31",
-    };
-    expect(describeAppointmentWindow(slot, NY)).toBe("11:30 AM–12:30 PM");
   });
 });

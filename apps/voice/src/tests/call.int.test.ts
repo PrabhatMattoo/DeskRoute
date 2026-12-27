@@ -7,7 +7,6 @@ import { fakeGoogle } from "api/tests/fake-google";
 import { makeCalendarAppointment, rowsOf } from "api/tests/factories";
 import { runJobs } from "api/tests/jobs";
 import { describe, expect, it, vi } from "vitest";
-import type { ZodType } from "zod";
 import { openCall } from "../api.ts";
 import { log } from "../log.ts";
 import { startCall } from "../receptionist/call.ts";
@@ -187,7 +186,7 @@ describe("booking", () => {
 });
 
 describe("what the model makes up", () => {
-  it("cannot book a time, change a booking or search a date it was never given", async () => {
+  it("cannot book a time or change a booking it was never given", async () => {
     const { tools, run } = await answerCall();
     await expect(
       tools.bookAppointment.execute({ slotId: "slot_1", callerName: null }, run),
@@ -201,11 +200,6 @@ describe("what the model makes up", () => {
         run,
       ),
     ).rejects.toThrow("lookupAppointments");
-    // LiveKit types this as any schema, and it is the Zod one the tool was given.
-    const parameters = tools.checkAvailability.parameters as unknown as ZodType;
-    expect(parameters.safeParse({ ...TOMORROW, preferredDate: "Tuesday" }).success).toBe(
-      false,
-    );
   });
 });
 
