@@ -12,7 +12,7 @@ interface AudioPlayerProps {
 }
 
 /** Play, pause, scrub. */
-export default function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) {
+export function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)

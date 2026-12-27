@@ -12,8 +12,6 @@ const FORM_MESSAGES: Partial<Record<keyof typeof authClient.$ERROR_CODES, string
 const RETURN_MESSAGES: Record<string, string> = {
   registration_closed: 'This DeskRoute already has an owner. Sign in instead.',
   access_denied: "Google didn't get your permission.",
-  account_not_linked:
-    "That Google account isn't connected to DeskRoute yet. Sign in with your password.",
 }
 
 const MESSAGES: Record<string, string> = { ...FORM_MESSAGES, ...RETURN_MESSAGES }

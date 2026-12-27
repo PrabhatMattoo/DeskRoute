@@ -18,7 +18,7 @@ import type { BookableCalendar, CalendarStatus } from '@/lib/api-types'
 import { authClient } from '@/lib/auth-client'
 import { authMessage } from '@/lib/auth-messages'
 import { client } from '@/lib/client'
-import { calendarQuery, keys, signInOptionsQuery } from '@/lib/queries'
+import { calendarQuery, keys } from '@/lib/queries'
 import { GOOGLE_CALENDAR } from './catalog'
 import { DisconnectButton } from './DisconnectButton'
 import { IntegrationLayout } from './IntegrationLayout'
@@ -136,7 +136,6 @@ function OpenGoogle({ status }: { status: CalendarStatus }) {
 export function GoogleCalendarPage() {
   const [params] = useSearchParams()
   const { data: status, isPending, refetch } = useQuery(calendarQuery)
-  const { data: signInOptions } = useQuery(signInOptionsQuery)
   const problem =
     params.has('error') && !status?.connected
       ? authMessage(params.get('error'))
@@ -166,7 +165,7 @@ export function GoogleCalendarPage() {
                 Try again
               </Button>
             </Row>
-          ) : signInOptions?.googleConfigured === false ? (
+          ) : !status.googleConfigured ? (
             <Row
               title="Google account"
               description="Not set up on this server yet. The person who runs it can add it."

@@ -14,7 +14,7 @@ import {
   formatDateTime,
   formatDuration,
 } from '@/lib/formatters'
-import AudioPlayer from './AudioPlayer'
+import { AudioPlayer } from './AudioPlayer'
 
 /** A labelled fact in the header strip. */
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {

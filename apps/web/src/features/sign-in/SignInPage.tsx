@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useLoaderData, useNavigate, useSearchParams } from 'react-router'
+import { useLoaderData, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { authClient } from '@/lib/auth-client'
@@ -24,13 +24,10 @@ function Field({
 
 /** The first person on a new install signs up, and everyone after that signs in. */
 export function SignInPage() {
-  const { registrationOpen, googleConfigured } = useLoaderData<SignInOptions>()
+  const { registrationOpen } = useLoaderData<SignInOptions>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [params] = useSearchParams()
-  const [message, setMessage] = useState(() =>
-    params.has('error') ? authMessage(params.get('error')) : null,
-  )
+  const [message, setMessage] = useState<string | null>(null)
 
   const signIn = useMutation({
     mutationFn: async (form: FormData) => {
@@ -52,16 +49,6 @@ export function SignInPage() {
       queryClient.clear()
       await navigate('/')
     },
-  })
-
-  const openGoogle = useMutation({
-    mutationFn: () =>
-      authClient.signIn.social({
-        provider: 'google',
-        callbackURL: '/',
-        errorCallbackURL: '/sign-in',
-        fetchOptions: { throw: true },
-      }),
   })
 
   return (
@@ -103,17 +90,6 @@ export function SignInPage() {
             {registrationOpen ? 'Create account' : 'Sign in'}
           </Button>
         </form>
-
-        {googleConfigured && (
-          <Button
-            variant="outline"
-            size="lg"
-            disabled={openGoogle.isPending || openGoogle.isSuccess}
-            onClick={() => openGoogle.mutate()}
-          >
-            Continue with Google
-          </Button>
-        )}
       </div>
     </main>
   )

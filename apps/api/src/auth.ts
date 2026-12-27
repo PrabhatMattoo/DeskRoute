@@ -24,13 +24,13 @@ export const auth = betterAuth({
     transaction: true,
   }),
   advanced: { database: { generateId: "uuid" } },
+  // Google is only for the calendar. Open, this would let whoever holds that account in as the owner.
+  disabledPaths: ["/sign-in/social"],
   emailAndPassword: { enabled: true, revokeSessionsOnPasswordReset: true },
   socialProviders: google && { google },
   account: {
     encryptOAuthTokens: true,
-    // Signing in with Google would otherwise swap the calendar's tokens for ones without its scopes.
-    updateAccountOnSignIn: false,
-    // The calendar is often in another Google account than the one that signs in.
+    // The calendar is often in a Google account with another email than the owner's.
     accountLinking: { allowDifferentEmails: true },
   },
   user: {
@@ -43,7 +43,7 @@ export const auth = betterAuth({
       };
     },
   },
-  onAPIError: { errorURL: "/sign-in" },
+  onAPIError: { errorURL: "/integrations/google-calendar" },
 });
 
 /** Better Auth's own reset, with its one-time token used here rather than emailed. */

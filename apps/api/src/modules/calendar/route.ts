@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { ApiError } from "../../api-error.ts";
-import { auth } from "../../auth.ts";
+import { auth, googleConfigured } from "../../auth.ts";
 import { getGoogleAccessToken } from "../../providers/google-access.ts";
 import { chooseCalendar } from "../../repositories/businesses.ts";
 import { CALENDAR_SCOPES, listOwnedCalendars } from "../../providers/calendar.ts";
@@ -31,6 +31,7 @@ export const calendar = new Hono<BusinessEnv>()
       ({ accountId, id }) => accountId === calendarAccountId && id === calendarExternalId,
     );
     return c.json({
+      googleConfigured,
       /** What the dashboard asks Google for when it links an account. */
       scopes: CALENDAR_SCOPES,
       calendars,
@@ -52,7 +53,7 @@ export const calendar = new Hono<BusinessEnv>()
     await chooseCalendar(c.get("business"), { accountId, calendarId });
     return c.body(null, 204);
   })
-  // The Google account stays linked, since it can also be how the owner signs in.
+  // The Google account stays linked, so choosing a calendar again needs no new consent.
   .delete("/", async (c) => {
     await chooseCalendar(c.get("business"), null);
     return c.body(null, 204);

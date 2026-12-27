@@ -27,12 +27,12 @@ type Form = Pick<
   'name' | 'industry' | 'timezone' | 'description'
 >
 
-const NAMES: Record<keyof Form, string> = {
-  name: 'business name',
-  industry: 'kind of business',
-  timezone: 'timezone',
-  description: 'description',
-}
+const FIELDS: { field: keyof Form; name: string }[] = [
+  { field: 'name', name: 'business name' },
+  { field: 'industry', name: 'kind of business' },
+  { field: 'timezone', name: 'timezone' },
+  { field: 'description', name: 'description' },
+]
 
 export function BusinessPanel({ settings }: { settings: AppSettings }) {
   const qc = useQueryClient()
@@ -41,9 +41,7 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
   const [draft, setDraft] = useState<Partial<Form>>({})
   const form = { ...saved, ...draft }
   const edit = (next: Partial<Form>) => setDraft((all) => ({ ...all, ...next }))
-  const changed = (Object.keys(NAMES) as (keyof Form)[]).filter(
-    (field) => form[field] !== saved[field],
-  )
+  const changed = FIELDS.filter(({ field }) => form[field] !== saved[field])
 
   const save = useMutation({
     mutationFn: () =>
@@ -106,7 +104,7 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
       </Section>
 
       <SaveBar
-        changes={changed.map((field) => NAMES[field])}
+        changes={changed.map(({ name }) => name)}
         saving={save.isPending}
         onSave={() => save.mutate()}
         onDiscard={() => setDraft({})}

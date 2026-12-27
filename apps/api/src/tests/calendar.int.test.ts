@@ -56,7 +56,7 @@ describe("the calendar status", () => {
     expect((await read()).status).toBe(500);
   });
 
-  it("leaves out an account linked only for signing in", async () => {
+  it("leaves out an account whose owner did not allow the calendar", async () => {
     const google = fakeGoogle();
     const { ownerId, cookie } = await signUpOwner();
     await makeGoogleAccount(ownerId, { scope: "openid,email,profile" });

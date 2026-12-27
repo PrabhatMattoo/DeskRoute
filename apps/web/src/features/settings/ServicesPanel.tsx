@@ -91,7 +91,7 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
   const save = useMutation({
     mutationFn: async () => {
       const original = new Map(server.services.map((s) => [s.id, s]))
-      const surviving = new Set(rows.map((r) => r.id).filter(Boolean) as string[])
+      const surviving = new Set(rows.flatMap((r) => r.id ?? []))
 
       /* Deletes first, so a rename reusing a removed service's name does not
          collide with the row on its way out. */
