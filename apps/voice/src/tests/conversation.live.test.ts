@@ -96,7 +96,7 @@ async function setUp() {
   if (key) {
     await makeProviderKey(open.business.id, "openrouter", key, {
       languageModelProvider: "openrouter",
-      languageModel: "openai/gpt-6-luna",
+      languageModel: "google/gemma-4-31b-it",
     });
   }
   return { google, ...open };

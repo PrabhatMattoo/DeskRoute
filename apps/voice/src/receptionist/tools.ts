@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { llm } from "@livekit/agents";
 import { parseResponse } from "hono/client";
+import { Temporal } from "temporal-polyfill";
 import { z } from "zod";
-import type { Call } from "./call.ts";
+import type { AskedTimes, Service } from "../api.ts";
+import type { Call, OfferedTime } from "./call.ts";
 import { describeDate, describeTime, speakTime } from "./spoken-time.ts";
 
 const PASS_ON =
@@ -13,9 +15,6 @@ const UNKNOWN_APPOINTMENT =
 
 const UNKNOWN_SLOT =
   "No time in this call has that slot id. Use checkAvailability, and use a slot id it returns.";
-
-const TIME_GONE =
-  "That time has just been taken. Use checkAvailability now, before speaking. Then tell the caller the time has gone and offer the new ones.";
 
 const knownAppointment = z
   .string()
@@ -46,6 +45,62 @@ export function createAgentTools(call: Call) {
       call.log.error({ err }, failure);
       throw new ToolError(advice);
     }
+  }
+
+  /** What is free around what the caller asked for, or a sentence that says why nothing is. */
+  async function findTimes(service: Service, asked: AskedTimes) {
+    const { date, time } = asked;
+    const found = await attempt(
+      parseResponse(api.times.$get({ query: { serviceId: service.id, ...asked } })),
+      "Could not look up times",
+      `The calendar could not be read, so no time can be offered. ${PASS_ON}`,
+    );
+
+    const day = date && describeDate(date);
+    switch (found.status) {
+      case "no-calendar":
+        throw new ToolError(
+          `The business's calendar is not connected, so no time can be offered. ${PASS_ON}`,
+        );
+      case "past":
+        return `${day} has already passed. Tell the caller, and ask which day they mean.`;
+      case "none-open":
+        return `No ${service.name} can be booked${day ? ` on ${day}` : " in the next two weeks"}. Tell the caller, and ask for another day.`;
+      case "full":
+        return `Every ${service.name} time${day ? ` on ${day}` : " in the next two weeks"} is taken. Tell the caller, and ask for another day.`;
+      case "offered":
+        return {
+          ...(found.closed && {
+            note: `The business is closed on ${day}. Say so first, then offer the times below.`,
+          }),
+          ...(time && {
+            askedTime: `${speakTime(time)} is ${found.isAskedTimeFree ? "free" : "not free. Say so first, then offer the times below"}.`,
+          }),
+          service: service.name,
+          times: found.times.map((start) => {
+            const slotId = `slot_${call.offered.size + 1}`;
+            call.offered.set(slotId, { service, start, appointmentId: randomUUID() });
+            return { slotId, time: describeTime(start, business.timezone) };
+          }),
+        };
+    }
+  }
+
+  /** The nearest other times, since a model told to look for them may only say that it will. */
+  async function answerTaken(
+    result: string,
+    { service, start }: OfferedTime,
+    movingId?: string,
+  ) {
+    const wanted = Temporal.Instant.from(start).toZonedDateTimeISO(business.timezone);
+    const found = await findTimes(service, {
+      date: wanted.toPlainDate().toString(),
+      time: wanted.toPlainTime().toString({ smallestUnit: "minute" }),
+      movingId,
+    });
+    return typeof found === "string"
+      ? { result: `${result} ${found}` }
+      : { result, ...found };
   }
 
   const callerName = (spoken: string | null) => {
@@ -243,50 +298,12 @@ export function createAgentTools(call: Call) {
           );
         }
 
-        const found = await attempt(
-          parseResponse(
-            api.times.$get({
-              query: {
-                serviceId: service.id,
-                ...(preferredDate && { date: preferredDate }),
-                ...(partOfDay && { partOfDay }),
-                ...(preferredTime && { time: preferredTime }),
-                ...(movingId && { movingId }),
-              },
-            }),
-          ),
-          "Could not look up times",
-          `The calendar could not be read, so no time can be offered. ${PASS_ON}`,
-        );
-
-        const day = preferredDate && describeDate(preferredDate);
-        switch (found.status) {
-          case "no-calendar":
-            throw new ToolError(
-              `The business's calendar is not connected, so no time can be offered. ${PASS_ON}`,
-            );
-          case "past":
-            return `${day} has already passed. Tell the caller, and ask which day they mean.`;
-          case "none-open":
-            return `No ${service.name} can be booked${day ? ` on ${day}` : " in the next two weeks"}. Tell the caller, and ask for another day.`;
-          case "full":
-            return `Every ${service.name} time${day ? ` on ${day}` : " in the next two weeks"} is taken. Tell the caller, and ask for another day.`;
-          case "offered":
-            return {
-              ...(found.closed && {
-                note: `The business is closed on ${day}. Say so first, then offer the times below.`,
-              }),
-              ...(preferredTime && {
-                askedTime: `${speakTime(preferredTime)} is ${found.isAskedTimeFree ? "free" : "not free. Say so first, then offer the times below"}.`,
-              }),
-              service: service.name,
-              times: found.times.map((start) => {
-                const slotId = `slot_${call.offered.size + 1}`;
-                call.offered.set(slotId, { service, start, appointmentId: randomUUID() });
-                return { slotId, time: describeTime(start, business.timezone) };
-              }),
-            };
-        }
+        return findTimes(service, {
+          date: preferredDate ?? undefined,
+          partOfDay: partOfDay ?? undefined,
+          time: preferredTime ?? undefined,
+          movingId: movingId ?? undefined,
+        });
       },
     }),
 
@@ -295,7 +312,7 @@ export function createAgentTools(call: Call) {
         "Books a new appointment at one time that checkAvailability returned in this call. " +
         "Use it after the caller has chosen a time and has been asked for their name. " +
         "Its result says whether the time is booked or still has to be confirmed by the team, so tell the caller only what the result says. " +
-        "It fails when the time has been taken in the meantime, and it does not move an appointment the caller already has.",
+        "When the time has been taken in the meantime, it books nothing and returns other free times. It does not move an appointment the caller already has.",
       parameters: z.object({
         slotId: chosenSlot,
         callerName: z
@@ -326,7 +343,7 @@ export function createAgentTools(call: Call) {
         );
 
         if (status === "taken" || status === "not-offered") {
-          throw new ToolError(TIME_GONE);
+          return answerTaken("Not booked. That time has just been taken.", offer);
         }
         call.wasBooked = true;
         call.known.add(offer.appointmentId);
@@ -346,7 +363,7 @@ export function createAgentTools(call: Call) {
       description:
         "Moves an appointment the caller already has to a time that checkAvailability returned in this call. " +
         "Use it after the caller has chosen the new time. " +
-        "It keeps the old time when the new one has been taken in the meantime, so the caller never loses both. " +
+        "When the new time has been taken in the meantime, it keeps the old one and returns other free times. " +
         "It does not make a second appointment.",
       parameters: z.object({ appointmentId: knownAppointment, slotId: chosenSlot }),
       execute: async ({ appointmentId, slotId }, { ctx }) => {
@@ -369,7 +386,11 @@ export function createAgentTools(call: Call) {
         switch (status) {
           case "taken":
           case "not-offered":
-            throw new ToolError(TIME_GONE);
+            return answerTaken(
+              "Not moved. That time has just been taken, and the appointment keeps its old time.",
+              offer,
+              appointmentId,
+            );
           case "unknown":
             throw new ToolError(UNKNOWN_APPOINTMENT);
           case "unreadable":

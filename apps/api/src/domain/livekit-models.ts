@@ -48,8 +48,8 @@ export const LIVEKIT_MODELS: Record<AiJob, Record<string, string>> = {
     "xai/tts-1": "xAI Text to Speech",
   },
   "language-model": {
-    "openai/gpt-6-luna": "OpenAI GPT-6 Luna",
     "google/gemma-4-31b-it": "Google Gemma 4 31B",
+    "openai/gpt-6-luna": "OpenAI GPT-6 Luna",
     "deepseek-ai/deepseek-v4.1-flash-1017": "DeepSeek-V4.1 Flash 1017",
     "google/gemini-3-flash-preview": "Gemini 3 Flash",
     "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",

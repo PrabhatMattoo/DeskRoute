@@ -17,10 +17,10 @@ export function makeOpenedCall(overrides: Partial<OpenedCall> = {}): OpenedCall 
       },
       languageModel: {
         provider: null,
-        model: "openai/gpt-6-luna",
+        model: "google/gemma-4-31b-it",
         voice: null,
         key: null,
-        reasoning: "low",
+        reasoning: null,
       },
       textToSpeech: {
         provider: null,

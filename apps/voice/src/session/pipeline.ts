@@ -15,6 +15,9 @@ type Models = OpenedCall["models"];
 const MAX_ELEVENLABS_NAMES = 50;
 const MAX_ELEVENLABS_NAME_LENGTH = 20;
 
+/** Far above any reply or summary. Without it OpenRouter sets credit aside for the longest answer the model could give. */
+const MAX_REPLY_TOKENS = 2_000;
+
 const cannot = (provider: string, job: string) =>
   new Error(`${provider} has no ${job} in the agent`);
 
@@ -99,6 +102,7 @@ export function buildLLM({
         apiKey: key,
         model,
         baseURL: "https://openrouter.ai/api/v1",
+        maxCompletionTokens: MAX_REPLY_TOKENS,
         ...(reasoning && { reasoningEffort: reasoning }),
       });
     case "openai":

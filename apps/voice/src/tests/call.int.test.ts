@@ -45,6 +45,7 @@ const TOMORROW = {
   movingAppointmentId: null,
 };
 
+/** A tool can also answer in a sentence, so a test that expects one of these shapes asserts it. */
 type Offer = { times: { slotId: string; time: string }[] };
 type Booking = { appointmentId: string; time: string; result: string };
 
@@ -61,10 +62,10 @@ describe("booking", () => {
         { slotId: "slot_3", time: "Thu Oct 8, 9:30 AM" },
       ],
     });
-    const booked = await tools.bookAppointment.execute(
+    const booked = (await tools.bookAppointment.execute(
       { slotId: "slot_2", callerName: "Dana" },
       run,
-    );
+    )) as Booking;
     expect(booked).toMatchObject({ time: "Thu Oct 8, 9:15 AM", service: "Colour" });
     await runJobs();
     expect([...google.events().values()]).toMatchObject([
@@ -154,14 +155,24 @@ describe("booking", () => {
     expect(call.wasBooked).toBe(true);
   });
 
-  it("sends the caller to other times when this one was taken", async () => {
+  it("answers with other times when this one was taken, and books nothing", async () => {
     const { google, call, tools, run } = await answerCall();
     await tools.checkAvailability.execute(TOMORROW, run);
     google.add("dentist", "2026-10-08T13:00:00Z", "2026-10-08T14:00:00Z");
 
-    await expect(
-      tools.bookAppointment.execute({ slotId: "slot_1", callerName: null }, run),
-    ).rejects.toThrow("just been taken");
+    const answer = await tools.bookAppointment.execute(
+      { slotId: "slot_1", callerName: null },
+      run,
+    );
+
+    expect(answer).toMatchObject({
+      result: expect.stringMatching(/^Not booked/),
+      times: [
+        { slotId: "slot_4", time: "Thu Oct 8, 10:00 AM" },
+        { slotId: "slot_5", time: "Thu Oct 8, 10:15 AM" },
+        { slotId: "slot_6", time: "Thu Oct 8, 10:30 AM" },
+      ],
+    });
     expect(call.wasBooked).toBe(false);
   });
 

@@ -26,14 +26,14 @@ export const SUGGESTED: Partial<
   Record<AiProvider, { models?: readonly string[]; voices?: readonly string[] }>
 > = {
   deepgram: {
-    models: ["nova-3-general", "flux-general-en", "aura-2", "flux"],
+    models: ["nova-3-general", "flux-general-en", "flux", "aura-2"],
     voices: [
-      "aura-2-helena-en",
       "flux-sienna-en",
       "flux-jordan-en",
       "flux-jess-en",
       "flux-heather-en",
       "flux-cole-en",
+      "aura-2-helena-en",
     ],
   },
   elevenlabs: {
@@ -51,7 +51,7 @@ export const SUGGESTED: Partial<
     ],
   },
   openai: { models: ["gpt-6-luna"] },
-  openrouter: { models: ["openai/gpt-6-luna"] },
+  openrouter: { models: ["google/gemma-4-31b-it", "openai/gpt-6-luna"] },
 };
 
 const LEARNS_NAMES = {

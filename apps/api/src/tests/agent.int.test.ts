@@ -33,11 +33,15 @@ describe("opening a call", () => {
     });
   });
 
-  it("gives the agent the owner's own choice with its key, and LiveKit for the rest", async () => {
+  it("gives the agent the owner's own choices with their keys, and LiveKit for the rest", async () => {
     const { business, number } = await makeOpenBusiness();
     await makeProviderKey(business.id, "deepgram", "the-whole-key", {
       speechToTextProvider: "deepgram",
       speechToTextModel: "nova-2-general",
+    });
+    await makeProviderKey(business.id, "openrouter", "another-key", {
+      languageModelProvider: "openrouter",
+      languageModel: "openai/gpt-6-luna",
     });
 
     const { models } = await openCall(number);
@@ -51,7 +55,7 @@ describe("opening a call", () => {
         learnsNames: false,
       },
       // Without it this model books what nobody agreed to, and hangs up on callers.
-      languageModel: { provider: null, key: null, reasoning: "low" },
+      languageModel: { provider: "openrouter", key: "another-key", reasoning: "low" },
       textToSpeech: { provider: null, key: null, voice: expect.any(String) },
     });
   });

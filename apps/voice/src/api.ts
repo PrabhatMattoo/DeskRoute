@@ -63,6 +63,12 @@ export type OpenedCall = InferResponseType<Api["calls"]["$post"], 200>;
 
 export type Service = OpenedCall["services"][number];
 
+/** What the caller asked for, apart from the service. */
+export type AskedTimes = Omit<
+  InferRequestType<CallApi["times"]["$get"]>["query"],
+  "serviceId"
+>;
+
 export type CallEnding = InferRequestType<CallApi["end"]["$post"]>["json"];
 
 export type TranscriptEntry = CallEnding["transcript"][number];

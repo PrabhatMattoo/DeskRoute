@@ -2,7 +2,7 @@ import type { Logger } from "pino";
 import type { OpenCall, OpenedCall, Service } from "../api.ts";
 
 /** A time the agent offered, and what it was offered for. */
-type OfferedTime = {
+export type OfferedTime = {
   service: Service;
   start: string;
   /** Made with the offer, so a booking asked for twice is made once. */
