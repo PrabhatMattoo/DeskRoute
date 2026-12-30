@@ -11,6 +11,8 @@ const FORM_MESSAGES: Partial<Record<keyof typeof authClient.$ERROR_CODES, string
 /** What comes back in the address after Google, or from our own closed registration. */
 const RETURN_MESSAGES: Record<string, string> = {
   registration_closed: 'This DeskRoute already has an owner. Sign in instead.',
+  setup_link_needed:
+    "That setup link isn't for this DeskRoute. Open the one its server printed.",
   access_denied: "Google didn't get your permission.",
 }
 

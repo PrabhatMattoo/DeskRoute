@@ -8,7 +8,8 @@ const registrationOpen = async () =>
   (await (await send("GET", "/api/sign-in")).json()).registrationOpen;
 
 describe("signing up", () => {
-  it("makes the first person the owner, and refuses the second", async () => {
+  it("takes the setup link to become the owner, and refuses everyone after that", async () => {
+    expect((await signUp(STRANGER, "")).status).toBe(403);
     expect(await registrationOpen()).toBe(true);
     expect((await signUp(OWNER)).status).toBe(200);
 

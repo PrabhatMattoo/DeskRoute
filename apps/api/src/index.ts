@@ -5,12 +5,18 @@ import { closeDb } from "./db/client.ts";
 import { startJobs } from "./jobs.ts";
 import { log } from "./log.ts";
 import { boss } from "./queue.ts";
+import { getOwner } from "./repositories/owner.ts";
+import { setupLink } from "./setup-link.ts";
 
 await startJobs();
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, () => {
   log.info({ port: env.PORT }, "Started the API");
 });
+
+if (!(await getOwner())) {
+  log.info({ setupLink }, "Opened sign-up to whoever has the setup link");
+}
 
 /**
  * The HTTP listener and the pool's sockets both hold the event loop open, so a

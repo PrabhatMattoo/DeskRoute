@@ -66,7 +66,7 @@ When you connect your calendar, Google warns that it hasn't verified the app. It
 pnpm dev
 ```
 
-This starts Postgres, your LiveKit server, the API, the agent and the dashboard. Open http://localhost:5173 and create your account. The first person to sign up owns the install, and sign-up closes behind them.
+This starts Postgres, your LiveKit server, the API, the agent and the dashboard. Once it is up, the API prints a **setup link**. Open it and create your account. The link makes sure that nobody else can claim a new install, and sign-up closes behind you.
 
 Set up your business, connect your AI providers under **Integrations** if you left LiveKit blank, and connect your calendar. Then you can talk to your agent from the browser. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
 
