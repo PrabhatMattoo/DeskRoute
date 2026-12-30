@@ -49,7 +49,7 @@ describe("recording a call", () => {
     await open();
 
     await expect.poll(keyOfCall).toBe(`recordings/${callId}.ogg`);
-    expect(started).toEqual(["/twirp/livekit.Egress/StartRoomCompositeEgress"]);
+    expect(started).toEqual(["/twirp/livekit.Egress/StartEgress"]);
   });
 
   it("does not happen, and is not claimed, when the owner has turned it off", async () => {

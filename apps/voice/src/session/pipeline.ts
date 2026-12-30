@@ -1,15 +1,22 @@
 import type { llm, stt, tts, voice } from "@livekit/agents";
-import { inference } from "@livekit/agents";
+import { inference, isCloud } from "@livekit/agents";
 import * as anthropic from "@livekit/agents-plugin-anthropic";
 import * as cartesia from "@livekit/agents-plugin-cartesia";
 import * as deepgram from "@livekit/agents-plugin-deepgram";
 import * as elevenlabs from "@livekit/agents-plugin-elevenlabs";
 import * as google from "@livekit/agents-plugin-google";
 import * as openai from "@livekit/agents-plugin-openai";
-import { TelephonyBackgroundVoiceCancellation } from "@livekit/noise-cancellation-node";
 import type { OpenedCall } from "../api.ts";
+import { env } from "../env.ts";
 
 type Models = OpenedCall["models"];
+
+const isOnLiveKitCloud = isCloud(new URL(env.LIVEKIT_URL));
+
+/** Cleans up phone audio on LiveKit's cloud alone. Loaded anywhere else, it still asks that cloud on every call. */
+const noiseRemoval = isOnLiveKitCloud
+  ? await import("@livekit/noise-cancellation-node")
+  : null;
 
 /** ElevenLabs refuses more names than this, and any longer one. */
 const MAX_ELEVENLABS_NAMES = 50;
@@ -75,14 +82,6 @@ function buildTTS({ provider, model, voice, key }: Models["textToSpeech"]): tts.
   }
 }
 
-/** For a call that never opened, when nobody can say which voice the owner chose. */
-export function buildSpareVoice(): tts.TTS {
-  return new inference.TTS({
-    model: "cartesia/sonic-3.6",
-    voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
-  });
-}
-
 /** The only place a language model is made, for the conversation and for its summary. */
 export function buildLLM({
   provider,
@@ -135,7 +134,10 @@ export function buildInputOptions(isTest: boolean): Partial<voice.RoomInputOptio
   return {
     // Without it the agent leaves and the caller stays on a silent line.
     deleteRoomOnClose: true,
-    ...(!isTest && { noiseCancellation: TelephonyBackgroundVoiceCancellation() }),
+    ...(!isTest &&
+      noiseRemoval && {
+        noiseCancellation: noiseRemoval.TelephonyBackgroundVoiceCancellation(),
+      }),
   };
 }
 
@@ -163,8 +165,8 @@ export function buildSessionOptions(
       // only tokens. preemptiveTts turns that guess into audio already in flight.
       preemptiveGeneration: { preemptiveTts: false },
       interruption: {
-        // LiveKit chooses this by itself only in development and on its own cloud.
-        mode: "adaptive",
+        // Runs on LiveKit's cloud, which picks it by itself only in development and for agents it hosts.
+        mode: isOnLiveKitCloud ? "adaptive" : "vad",
         // Keeps what a caller says over the greeting, or while a booking is being made.
         discardAudioIfUninterruptible: false,
       },

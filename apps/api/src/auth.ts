@@ -15,7 +15,7 @@ export const googleConfigured = google !== undefined;
 export const auth = betterAuth({
   appName: "DeskRoute",
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: env.BETTER_AUTH_URL,
+  baseURL: env.PUBLIC_URL,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: { user, session, account, verification },

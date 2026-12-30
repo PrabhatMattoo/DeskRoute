@@ -28,10 +28,10 @@ These steps run DeskRoute on your own computer. A setup for a production server 
 You need:
 
 - [Node.js 24](https://nodejs.org), [pnpm](https://pnpm.io/installation) and [Docker](https://www.docker.com). On Windows, run these steps inside [WSL](https://learn.microsoft.com/windows/wsl/install)
-- A [LiveKit Cloud](https://cloud.livekit.io) project, which carries the calls and runs the speech and AI models
+- Somebody to run the speech and AI models: either a [LiveKit Cloud](https://cloud.livekit.io) project, or a key for [Deepgram](https://console.deepgram.com) and one for a language model, such as [OpenRouter](https://openrouter.ai/settings/keys)
 - A Google OAuth client, to book into Google Calendar
 
-Storage that speaks S3, such as [Cloudflare R2](https://developers.cloudflare.com/r2/), is needed only to record calls. A key from another AI provider, such as Deepgram or OpenRouter, is needed only to use its models instead of LiveKit's.
+Storage that speaks S3, such as [Cloudflare R2](https://developers.cloudflare.com/r2/), is needed only to record calls.
 
 ### 1. Install
 
@@ -42,13 +42,13 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` holds every setting, grouped by service. DeskRoute fills in its own two secrets the first time it runs. Keep them safe with your database, because the saved Google access and your AI providers' keys can only be read with them.
+`.env` holds every setting, grouped by service. DeskRoute fills in its own secrets the first time it runs. Keep them safe with your database, because the saved Google access and your AI providers' keys can only be read with them.
 
-### 2. Set up LiveKit
+### 2. Choose your LiveKit
 
-Copy the project's URL, API key and secret into `.env`.
+LiveKit carries the calls. Leave its lines in `.env` blank, and DeskRoute runs a LiveKit server on your computer, which is all you need to talk to your agent from the browser.
 
-To answer phone calls, copy the **SIP URI** from the project's settings into `LIVEKIT_SIP_URI` as well. Once DeskRoute is running, add your number in the dashboard, and give your phone provider the SIP address you get there.
+To use LiveKit Cloud and its AI models instead, copy your project's URL, API key and secret into `.env`. To answer phone calls, copy the **SIP URI** from the project's settings into `LIVEKIT_SIP_URI` as well. Once DeskRoute is running, add your number in the dashboard, and give your phone provider the SIP address you get there.
 
 ### 3. Set up Google
 
@@ -66,9 +66,9 @@ When you connect your calendar, Google warns that it hasn't verified the app. It
 pnpm dev
 ```
 
-This starts Postgres, the API, the agent and the dashboard. Open http://localhost:5173 and create your account. The first person to sign up owns the install, and sign-up closes behind them.
+This starts Postgres, your LiveKit server, the API, the agent and the dashboard. Open http://localhost:5173 and create your account. The first person to sign up owns the install, and sign-up closes behind them.
 
-Set up your business and connect your calendar, and then you can talk to your agent from the browser. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
+Set up your business, connect your AI providers under **Integrations** if you left LiveKit blank, and connect your calendar. Then you can talk to your agent from the browser. The test is saved, marked as one and left out of your figures, and an appointment you book in it is real.
 
 Keep your password somewhere safe, because DeskRoute has no way to reset it.
 

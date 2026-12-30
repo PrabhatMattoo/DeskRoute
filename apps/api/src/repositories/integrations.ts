@@ -10,7 +10,7 @@ import {
 } from "../domain/ai-providers.ts";
 import { LIVEKIT_MODELS, LIVEKIT_VOICES } from "../domain/livekit-models.ts";
 import { env } from "../env.ts";
-import { hasLiveKitInference } from "../providers/ai-options.ts";
+import { isOnLiveKitCloud } from "../providers/livekit.ts";
 import type { Business } from "./businesses.ts";
 
 const ofBusiness = (businessId: string, provider: AiProvider) =>
@@ -136,7 +136,7 @@ export async function modelsForCall(business: Business) {
 
 /** The jobs nobody can do, on a server where LiveKit runs no models. */
 export const jobsWithNobody = (business: Business) =>
-  hasLiveKitInference ? [] : AI_JOBS.filter((job) => !chosen[job](business).provider);
+  isOnLiveKitCloud ? [] : AI_JOBS.filter((job) => !chosen[job](business).provider);
 
 export async function saveProviderKey(
   businessId: string,

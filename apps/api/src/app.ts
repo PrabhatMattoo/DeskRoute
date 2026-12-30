@@ -16,7 +16,7 @@ const MAX_BODY_BYTES = 512 * 1024;
 function createApp() {
   return new Hono()
     .use("/api/*", requestId(), requestLog)
-    .use("/api/*", csrf({ origin: new URL(env.BETTER_AUTH_URL).origin }))
+    .use("/api/*", csrf({ origin: new URL(env.PUBLIC_URL).origin }))
     .use(
       "/api/*",
       bodyLimit({

@@ -28,5 +28,9 @@ export const testSession = new Hono<BusinessEnv>().post("/", async (c) => {
     agents: [new RoomAgentDispatch({ agentName: AGENT_NAME })],
   });
 
-  return c.json({ serverUrl: env.LIVEKIT_URL, token: await at.toJwt(), roomName });
+  return c.json({
+    serverUrl: env.LIVEKIT_BROWSER_URL ?? env.LIVEKIT_URL,
+    token: await at.toJwt(),
+    roomName,
+  });
 });

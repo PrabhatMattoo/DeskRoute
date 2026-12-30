@@ -1,5 +1,5 @@
 import { initializeLogger } from "@livekit/agents";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildInputOptions, buildSessionOptions } from "../session/pipeline.ts";
 import { makeOpenedCall } from "./helpers/fixtures.ts";
 
@@ -9,6 +9,18 @@ initializeLogger({ pretty: false, level: "warn" });
 it("cleans up phone audio and leaves a laptop's microphone alone", () => {
   expect(buildInputOptions(false).noiseCancellation).toBeDefined();
   expect(buildInputOptions(true).noiseCancellation).toBeUndefined();
+});
+
+/** The cloud refuses such a server, but only once a caller's sound has been sent to it. */
+it("asks nothing of LiveKit's cloud on a server of your own", async () => {
+  vi.stubEnv("LIVEKIT_URL", "ws://livekit:7880");
+  vi.resetModules();
+  const own = await import("../session/pipeline.ts");
+  vi.unstubAllEnvs();
+
+  expect(own.buildInputOptions(false).noiseCancellation).toBeUndefined();
+  const { turnHandling } = own.buildSessionOptions(makeOpenedCall().models, []);
+  expect(turnHandling?.interruption?.mode).toBe("vad");
 });
 
 describe("the names speech to text listens for", () => {

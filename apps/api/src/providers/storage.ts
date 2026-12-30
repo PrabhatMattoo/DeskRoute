@@ -2,9 +2,13 @@ import { DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import {
   EgressClient,
-  EncodedFileOutput,
   EncodedFileType,
+  FileOutput,
+  Output,
   S3Upload,
+  StartEgressRequest,
+  StorageConfig,
+  TemplateSource,
 } from "livekit-server-sdk";
 import { env, STORAGE } from "../env.ts";
 
@@ -53,30 +57,39 @@ export async function startCallRecording(
 ): Promise<string> {
   const { bucket, endpoint, region, accessKeyId, secretAccessKey } = storage();
   const key = `recordings/${callId}.ogg`;
-  const output = new EncodedFileOutput({
-    fileType: EncodedFileType.OGG,
-    filepath: key,
-    output: {
-      case: "s3",
-      value: new S3Upload({
-        accessKey: accessKeyId,
-        secret: secretAccessKey,
-        bucket,
-        endpoint,
-        forcePathStyle: true,
-        region,
+  const request = new StartEgressRequest({
+    roomName,
+    // One mixed audio file. A layout or an address of its own would start a browser to film the room.
+    source: { case: "template", value: new TemplateSource({ audioOnly: true }) },
+    outputs: [
+      new Output({
+        config: {
+          case: "file",
+          value: new FileOutput({ fileType: EncodedFileType.OGG, filepath: key }),
+        },
       }),
-    },
+    ],
+    storage: new StorageConfig({
+      provider: {
+        case: "s3",
+        value: new S3Upload({
+          accessKey: accessKeyId,
+          secret: secretAccessKey,
+          bucket,
+          endpoint,
+          forcePathStyle: true,
+          region,
+        }),
+      },
+    }),
   });
 
-  // Room composite with audioOnly is LiveKit's documented path to one mixed
-  // audio file; setting layout or customBaseUrl forces the video pipeline.
   const egress = new EgressClient(
     env.LIVEKIT_URL,
     env.LIVEKIT_API_KEY,
     env.LIVEKIT_API_SECRET,
   );
-  await egress.startRoomCompositeEgress(roomName, output, { audioOnly: true });
+  await egress.startEgress(request);
   return key;
 }
 

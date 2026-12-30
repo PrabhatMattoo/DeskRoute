@@ -8,10 +8,10 @@
     "./tests/*": "./src/tests/helpers/*.ts"
   },
   "scripts": {
-    "dev": "node --env-file=../../.env --watch src/index.ts | pino-pretty --ignore pid,hostname",
+    "dev": "node --env-file=../../.env --env-file=../../.env.development --watch src/index.ts | pino-pretty --ignore pid,hostname",
     "start": "node src/index.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file=../../.env src/db/migrate.ts",
+    "db:migrate": "node --env-file=../../.env --env-file=../../.env.development src/db/migrate.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

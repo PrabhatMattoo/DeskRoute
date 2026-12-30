@@ -10,7 +10,6 @@ import {
   type AiJob,
 } from "../domain/ai-providers.ts";
 import { LIVEKIT_MODELS, LIVEKIT_VOICES } from "../domain/livekit-models.ts";
-import { env } from "../env.ts";
 
 const TIMEOUT_MS = 10_000;
 
@@ -394,11 +393,6 @@ function suggestedFirst<T extends { id: string }>(
   const once = [...new Map(options.map((option) => [option.id, option])).values()];
   return once.sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
 }
-
-/** A LiveKit server of the owner's own carries calls and runs no models. */
-export const hasLiveKitInference = new URL(env.LIVEKIT_URL).hostname.endsWith(
-  ".livekit.cloud",
-);
 
 export function listLiveKitOptions(job: AiJob): AiOptions {
   const models = Object.entries(LIVEKIT_MODELS[job]).map(([id, name]) =>

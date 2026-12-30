@@ -1,6 +1,14 @@
 import { fileURLToPath } from "node:url";
-import { ServerOptions, cli, defineAgent, voice, type JobContext } from "@livekit/agents";
+import {
+  audioFramesFromFile,
+  cli,
+  defineAgent,
+  ServerOptions,
+  voice,
+  type JobContext,
+} from "@livekit/agents";
 import { openCall } from "./api.ts";
+import { env } from "./env.ts";
 import { log } from "./log.ts";
 import { ReceptionistAgent } from "./receptionist/agent.ts";
 import { startCall, type Call } from "./receptionist/call.ts";
@@ -8,7 +16,6 @@ import { endCall } from "./session/end-call.ts";
 import {
   buildInputOptions,
   buildSessionOptions,
-  buildSpareVoice,
   namesToHear,
 } from "./session/pipeline.ts";
 import { replyTimesOf } from "./session/reply-times.ts";
@@ -17,6 +24,11 @@ import { whoIsCalling } from "./session/who-is-calling.ts";
 
 const CANNOT_ANSWER =
   "We can't take your call right now. Please call back in a few minutes.";
+
+/** The same sentence, recorded, since nobody can say yet which voice the owner chose. */
+const CANNOT_ANSWER_AUDIO = fileURLToPath(
+  new URL("./session/cannot-answer.ogg", import.meta.url),
+);
 
 const SAY_AGAIN = "I'm having trouble on my side. Could you say that again?";
 
@@ -31,14 +43,19 @@ type ProcessData = { live?: LiveCall };
 
 /** Says one sentence and hangs up, so a caller never hears silence. */
 async function apologise(ctx: JobContext<ProcessData>, isTest: boolean): Promise<void> {
-  const session = new voice.AgentSession({ tts: buildSpareVoice() });
+  const session = new voice.AgentSession({});
   await session.start({
     agent: new voice.Agent({ instructions: "" }),
     room: ctx.room,
     inputOptions: buildInputOptions(isTest),
     record: false,
   });
-  await session.say(CANNOT_ANSWER, { allowInterruptions: false }).waitForPlayout();
+  await session
+    .say(CANNOT_ANSWER, {
+      audio: audioFramesFromFile(CANNOT_ANSWER_AUDIO),
+      allowInterruptions: false,
+    })
+    .waitForPlayout();
   ctx.shutdown("the call could not be opened");
 }
 
@@ -134,5 +151,8 @@ cli.runApp(
   new ServerOptions({
     agent: fileURLToPath(import.meta.url),
     agentName: "receptionist",
+    wsURL: env.LIVEKIT_URL,
+    apiKey: env.LIVEKIT_API_KEY,
+    apiSecret: env.LIVEKIT_API_SECRET,
   }),
 );

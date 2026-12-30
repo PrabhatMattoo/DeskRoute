@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file=../../.env src/worker.ts dev --log-level error | pino-pretty --ignore pid,hostname",
+    "dev": "node --env-file=../../.env --env-file=../../.env.development src/worker.ts dev --log-level error | pino-pretty --ignore pid,hostname",
     "start": "node src/worker.ts start --log-level error",
     "typecheck": "tsc --noEmit"
   },

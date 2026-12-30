@@ -6,7 +6,7 @@ const env = {
   LOG_LEVEL: "silent",
   DATABASE_URL: "postgresql://nobody@127.0.0.1:1/none",
   BETTER_AUTH_SECRET: "test-secret-of-at-least-32-characters",
-  BETTER_AUTH_URL: "http://localhost:5173",
+  PUBLIC_URL: "http://localhost:5173",
   AGENT_API_KEY: "test-agent-key-of-at-least-32-characters",
   API_URL: "http://api.example.com",
   LIVEKIT_URL: "wss://test.livekit.cloud",

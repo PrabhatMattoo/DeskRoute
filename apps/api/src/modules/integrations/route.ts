@@ -9,11 +9,11 @@ import {
 } from "../../domain/ai-providers.ts";
 import {
   checkElevenLabsPermissions,
-  hasLiveKitInference,
   listLiveKitOptions,
   listOptions,
   type AiOptions,
 } from "../../providers/ai-options.ts";
+import { isOnLiveKitCloud } from "../../providers/livekit.ts";
 import { checkUsesTools } from "../../providers/tool-check.ts";
 import {
   choiceFor,
@@ -40,7 +40,7 @@ async function optionsOf(
   provider: AiProvider | null,
 ): Promise<AiOptions> {
   if (!provider) {
-    if (hasLiveKitInference) return listLiveKitOptions(job);
+    if (isOnLiveKitCloud) return listLiveKitOptions(job);
     throw new ApiError(400, "LiveKit runs no models on this server. Choose a provider.");
   }
   const name = AI_PROVIDER_NAMES[provider];
@@ -65,7 +65,7 @@ export const integrations = new Hono<BusinessEnv>()
     const business = c.get("business");
     const saved = await listIntegrations(business.id);
     return c.json({
-      hasLiveKitInference,
+      hasLiveKitInference: isOnLiveKitCloud,
       providers: aiProviderEnum.enumValues.map((provider) => ({
         provider,
         name: AI_PROVIDER_NAMES[provider],

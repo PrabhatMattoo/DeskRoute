@@ -1,5 +1,5 @@
-/** Reads `process.env` only. In development Node loads the `.env` file in the project root into it. */
 import { z } from "zod";
+import { readEnv } from "./read-env.ts";
 
 /** Any storage that speaks S3. */
 export const STORAGE = [
@@ -20,10 +20,13 @@ const envSchema = z
     /** Signs sessions, and encrypts Google's tokens and the AI providers' keys. */
     BETTER_AUTH_SECRET: z.string().min(32),
     /** The address the dashboard opens at. Google sends the owner back to it. */
-    BETTER_AUTH_URL: z.url(),
+    PUBLIC_URL: z.url(),
     /** The agent holds the same one. It opens calls and nothing else. */
     AGENT_API_KEY: z.string().min(32),
-    LIVEKIT_URL: z.string().min(1),
+    /** Blank is a server on this machine, at the address LiveKit starts on. */
+    LIVEKIT_URL: z.url().default("ws://localhost:7880"),
+    /** Where a browser finds LiveKit, when that isn't where the API does. */
+    LIVEKIT_BROWSER_URL: z.url().optional(),
     LIVEKIT_API_KEY: z.string().min(1),
     LIVEKIT_API_SECRET: z.string().min(1),
     /** Where phone providers send calls. LiveKit gives no way to look it up. */
@@ -56,14 +59,4 @@ const envSchema = z
     }
   });
 
-/** Blank counts as unset, so `FOO=` falls through to `.optional()`. */
-const present = Object.fromEntries(
-  Object.entries(process.env).filter(([, value]) => value !== ""),
-);
-
-const parsed = envSchema.safeParse(present);
-if (!parsed.success) {
-  throw new Error(`invalid environment variables\n${z.prettifyError(parsed.error)}`);
-}
-
-export const env = parsed.data;
+export const env = readEnv(envSchema);

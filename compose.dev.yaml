@@ -1,10 +1,9 @@
 # What `pnpm dev` and `pnpm test` need. The apps themselves run on your machine.
-name: deskroute
+name: deskroute-dev
 
 services:
   postgres:
     image: postgres:18.7-alpine
-    container_name: deskroute-postgres
     environment:
       POSTGRES_PASSWORD: deskroute
     ports:
@@ -20,6 +19,17 @@ services:
       interval: 1s
       timeout: 3s
       retries: 60
+
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    profiles: [livekit]
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"
 
 configs:
   # DeskRoute never connects as an admin. CREATEDB is for the tests, which make databases of their own.
