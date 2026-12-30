@@ -2,13 +2,16 @@ import type { JobWithMetadata } from "pg-boss";
 import { syncCalendars, writeAppointment } from "./calendar-sync.ts";
 import { cleanUp } from "./clean-up.ts";
 import { log } from "./log.ts";
+import { connectSavedLine, queueSavedLines } from "./phone-lines.ts";
 import {
   boss,
   CLEAN_UP,
+  CONNECT_PHONE_LINE,
   startQueue,
   SYNC_CALENDARS,
   WRITE_APPOINTMENT,
   type AppointmentJob,
+  type PhoneLineJob,
 } from "./queue.ts";
 
 /** Thrown again once it is logged, so the queue tries again later. */
@@ -41,4 +44,6 @@ export async function startJobs(): Promise<void> {
   await work(CLEAN_UP, cleanUp);
   await boss.schedule(SYNC_CALENDARS, "* * * * *");
   await boss.schedule(CLEAN_UP, "0 3 * * *");
+  await work<PhoneLineJob>(CONNECT_PHONE_LINE, connectSavedLine);
+  await queueSavedLines();
 }

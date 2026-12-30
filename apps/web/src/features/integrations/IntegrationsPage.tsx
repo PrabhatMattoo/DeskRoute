@@ -15,7 +15,7 @@ import {
   type Identity,
 } from './catalog'
 import { IntegrationLogo } from './IntegrationLogo'
-import { STATUS_COLOUR, type Status } from './status'
+import { STATUS_COLOUR, type Status, phoneStatus } from './status'
 
 interface CardProps {
   to: string
@@ -65,7 +65,6 @@ export function IntegrationsPage() {
     queryFn: fetchers.integrations,
   })
   const { data: calendar } = useQuery(calendarQuery)
-  const line = settings?.business.phoneNumber
 
   return (
     <PageContainer size="form">
@@ -107,7 +106,7 @@ export function IntegrationsPage() {
             to="phone-number"
             name="Phone number"
             identity={PHONE_NUMBER}
-            status={line && (line.lastCallAt ? 'In use' : 'Setup pending')}
+            status={phoneStatus(settings)}
           />
         </div>
       )}

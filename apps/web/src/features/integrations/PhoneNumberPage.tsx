@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SaveBar } from '@/components/ui/save-bar'
 import { Row, Section } from '@/components/ui/settings-list'
+import { Textarea } from '@/components/ui/textarea'
 import { useAgentZone } from '@/hooks/useAgentZone'
 import type { AppSettings } from '@/lib/api-types'
 import { client } from '@/lib/client'
@@ -15,6 +16,7 @@ import { keys } from '@/lib/queries'
 import { PHONE_NUMBER } from './catalog'
 import { DisconnectButton } from './DisconnectButton'
 import { IntegrationLayout } from './IntegrationLayout'
+import { isAwaitingAddresses, phoneStatus } from './status'
 
 type Line = NonNullable<AppSettings['business']['phoneNumber']>
 
@@ -24,8 +26,11 @@ const withoutSpacing = (written: string) => written.replace(/[\s().-]/g, '')
 function useSaveNumber(onSaved?: () => void) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (json: { number: string; forwardedFrom: string | null }) =>
-      parseResponse(client.admin['phone-number'].$put({ json })),
+    mutationFn: (json: {
+      number: string
+      forwardedFrom: string | null
+      allowedAddresses: string | null
+    }) => parseResponse(client.admin['phone-number'].$put({ json })),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.settings })
       onSaved?.()
@@ -33,33 +38,69 @@ function useSaveNumber(onSaved?: () => void) {
   })
 }
 
-function NewNumber() {
+/** Only on a LiveKit server of your own, where a call can also come straight from somebody's computer. */
+function ProviderAddresses({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (written: string) => void
+}) {
+  return (
+    <Row
+      stacked
+      htmlFor="provider-addresses"
+      title="Provider's addresses"
+      description="Only calls from these reach your agent"
+    >
+      <Textarea
+        id="provider-addresses"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="54.172.60.0/30, 54.244.51.0/30"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Row>
+  )
+}
+
+function NewNumber({ needsAddresses }: { needsAddresses: boolean }) {
   const [number, setNumber] = useState('')
+  const [addresses, setAddresses] = useState('')
   const save = useSaveNumber()
+  const isComplete = number.trim() && (addresses.trim() || !needsAddresses)
 
   return (
-    <Row htmlFor="phone-number" title="Number">
-      <form
-        className="flex w-field-xl max-w-full gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save.mutate({ number, forwardedFrom: null })
-        }}
-      >
-        <Input
-          id="phone-number"
-          type="tel"
-          autoComplete="off"
-          placeholder="+1 503 555 0142"
-          className="min-w-0 flex-1"
-          value={number}
-          onChange={(e) => setNumber(e.target.value)}
-        />
-        <Button type="submit" disabled={!number.trim() || save.isPending}>
-          {save.isPending ? 'Adding' : 'Add number'}
-        </Button>
-      </form>
-    </Row>
+    <>
+      {needsAddresses && <ProviderAddresses value={addresses} onChange={setAddresses} />}
+      <Row htmlFor="phone-number" title="Number">
+        <form
+          className="flex w-field-xl max-w-full gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save.mutate({
+              number,
+              forwardedFrom: null,
+              allowedAddresses: needsAddresses ? addresses : null,
+            })
+          }}
+        >
+          <Input
+            id="phone-number"
+            type="tel"
+            autoComplete="off"
+            placeholder="+1 503 555 0142"
+            className="min-w-0 flex-1"
+            value={number}
+            onChange={(e) => setNumber(e.target.value)}
+          />
+          <Button type="submit" disabled={!isComplete || save.isPending}>
+            {save.isPending ? 'Adding' : 'Add number'}
+          </Button>
+        </form>
+      </Row>
+    </>
   )
 }
 
@@ -91,13 +132,24 @@ function SipAddress({ address }: { address: string }) {
   )
 }
 
-function ForwardedNumber({ line }: { line: Line }) {
-  const [written, setWritten] = useState(line.forwardedFrom ?? '')
+function LineSettings({ line, needsAddresses }: { line: Line; needsAddresses: boolean }) {
+  const saved = {
+    forwardedFrom: line.forwardedFrom ?? '',
+    addresses: line.allowedAddresses?.join(', ') ?? '',
+  }
+  const [forwardedFrom, setForwardedFrom] = useState(saved.forwardedFrom)
+  const [addresses, setAddresses] = useState(saved.addresses)
   const save = useSaveNumber(() => toast.success('Number saved'))
-  const isUnchanged = withoutSpacing(written) === (line.forwardedFrom ?? '')
+  const changes = [
+    ...(withoutSpacing(forwardedFrom) === saved.forwardedFrom
+      ? []
+      : ['forwarded number']),
+    ...(addresses.trim() === saved.addresses ? [] : ["provider's addresses"]),
+  ]
 
   return (
     <>
+      {needsAddresses && <ProviderAddresses value={addresses} onChange={setAddresses} />}
       <Row
         htmlFor="forwarded-number"
         title="Forwarded number"
@@ -109,17 +161,24 @@ function ForwardedNumber({ line }: { line: Line }) {
           autoComplete="off"
           placeholder="Optional"
           className="w-field-lg max-w-full"
-          value={written}
-          onChange={(e) => setWritten(e.target.value)}
+          value={forwardedFrom}
+          onChange={(e) => setForwardedFrom(e.target.value)}
         />
       </Row>
       <SaveBar
-        changes={isUnchanged ? [] : ['forwarded number']}
+        changes={changes}
         saving={save.isPending}
         onSave={() =>
-          save.mutate({ number: line.number, forwardedFrom: written.trim() || null })
+          save.mutate({
+            number: line.number,
+            forwardedFrom: forwardedFrom.trim() || null,
+            allowedAddresses: needsAddresses ? addresses : null,
+          })
         }
-        onDiscard={() => setWritten(line.forwardedFrom ?? '')}
+        onDiscard={() => {
+          setForwardedFrom(saved.forwardedFrom)
+          setAddresses(saved.addresses)
+        }}
       />
     </>
   )
@@ -148,13 +207,14 @@ function RemoveNumber() {
 export function PhoneNumberPage({ settings }: { settings: AppSettings }) {
   const zone = useAgentZone()
   const line = settings.business.phoneNumber
+  const needsAddresses = settings.needsProviderAddresses
 
   return (
     <IntegrationLayout
       name="Phone number"
       identity={PHONE_NUMBER}
       usedFor="Calls"
-      status={line ? (line.lastCallAt ? 'In use' : 'Setup pending') : null}
+      status={phoneStatus(settings)}
     >
       <Section title="Number">
         {!settings.sipAddress ? (
@@ -163,21 +223,28 @@ export function PhoneNumberPage({ settings }: { settings: AppSettings }) {
             description="Phone calls aren't set up on this server yet. The person who runs it can add them."
           />
         ) : !line ? (
-          <NewNumber />
+          <NewNumber needsAddresses={needsAddresses} />
         ) : (
           <>
             <Row
               title="Number"
               description={
-                line.lastCallAt
-                  ? `Last call ${formatDateTime(line.lastCallAt, zone)}`
-                  : 'Call it once to finish the setup'
+                isAwaitingAddresses(settings)
+                  ? "It can't be called until you give your provider's addresses"
+                  : line.lastCallAt
+                    ? `Last call ${formatDateTime(line.lastCallAt, zone)}`
+                    : 'Call it once to finish the setup'
               }
             >
               <span className="tabular-nums">{formatPhone(line.number)}</span>
             </Row>
             <SipAddress address={settings.sipAddress} />
-            <ForwardedNumber line={line} />
+            {/* Mounted again once saved, so the fields show the addresses as they were kept. */}
+            <LineSettings
+              key={JSON.stringify(line.allowedAddresses)}
+              line={line}
+              needsAddresses={needsAddresses}
+            />
           </>
         )}
       </Section>

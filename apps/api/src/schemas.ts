@@ -2,6 +2,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 import { z } from "zod";
 import { aiProviderEnum, callOutcomeEnum } from "./db/schema.ts";
 import { AI_JOBS } from "./domain/ai-providers.ts";
+import { isOnLiveKitCloud } from "./providers/livekit.ts";
 import {
   agentProfileSchema,
   agentSetupSchema,
@@ -69,11 +70,30 @@ const writtenPhoneNumber = shortText.transform((written, ctx) => {
   return z.NEVER;
 });
 
+/** Checked here, since LiveKit skips an address it can't read, and a list without any lets everybody in. */
+const writtenAddresses = longText
+  .transform((written) => written.split(/[\s,]+/).filter(Boolean))
+  .pipe(
+    z.array(
+      z.union([z.ipv4(), z.cidrv4(), z.ipv6(), z.cidrv6()], {
+        error: "Write each address in numbers, such as 54.172.60.0/30.",
+      }),
+    ),
+  );
+
 export const phoneNumberSchema = z
-  .object({ number: writtenPhoneNumber, forwardedFrom: writtenPhoneNumber.nullable() })
+  .object({
+    number: writtenPhoneNumber,
+    forwardedFrom: writtenPhoneNumber.nullable(),
+    allowedAddresses: writtenAddresses.nullable(),
+  })
   .refine(({ number, forwardedFrom }) => number !== forwardedFrom, {
     path: ["forwardedFrom"],
     message: "That's the number your agent answers. Give the one customers call today.",
+  })
+  .refine(({ allowedAddresses }) => isOnLiveKitCloud || allowedAddresses?.length, {
+    path: ["allowedAddresses"],
+    message: "Give the addresses your phone provider calls from.",
   });
 
 export const calendarSelectSchema = z.object({

@@ -8,6 +8,7 @@ import { log } from "./log.ts";
 export const WRITE_APPOINTMENT = "write-appointment";
 export const SYNC_CALENDARS = "sync-calendars";
 export const CLEAN_UP = "clean-up";
+export const CONNECT_PHONE_LINE = "connect-phone-line";
 
 /** A Google calendar, and the linked account that holds it. */
 export type CalendarChoice = { accountId: string; calendarId: string };
@@ -18,6 +19,8 @@ export type AppointmentJob = {
   /** The calendar the event leaves, once the owner has chosen another. */
   leaving?: CalendarChoice;
 };
+
+export type PhoneLineJob = { businessId: string };
 
 const HOUR_SECONDS = 60 * 60;
 
@@ -44,6 +47,14 @@ export async function startQueue(): Promise<void> {
     deleteAfterSeconds: HOUR_SECONDS,
   });
   await boss.createQueue(CLEAN_UP);
+  // LiveKit may start after the API, or be away for a while.
+  await boss.createQueue(CONNECT_PHONE_LINE, {
+    policy: "singleton",
+    retryLimit: 30,
+    retryDelay: 5,
+    retryBackoff: true,
+    retryDelayMax: HOUR_SECONDS,
+  });
 }
 
 export async function queueAppointmentWrite(

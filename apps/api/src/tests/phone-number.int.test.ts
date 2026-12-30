@@ -12,7 +12,12 @@ async function setUp() {
   const { ownerId, cookie } = await signUpOwner();
   const business = await makeBusiness({ ownerId });
   const connect = (number: string, forwardedFrom: string | null = null) =>
-    send("PUT", "/api/admin/phone-number", { number, forwardedFrom }, cookie);
+    send(
+      "PUT",
+      "/api/admin/phone-number",
+      { number, forwardedFrom, allowedAddresses: null },
+      cookie,
+    );
   const remove = () => send("DELETE", "/api/admin/phone-number", undefined, cookie);
   const saved = () => db.select().from(phoneNumbers);
   return { livekit, business, connect, remove, saved };

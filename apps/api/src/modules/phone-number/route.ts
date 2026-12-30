@@ -14,14 +14,15 @@ import { body } from "../../validate.ts";
 export const phoneNumber = new Hono<BusinessEnv>()
   .put("/", body(phoneNumberSchema), async (c) => {
     const businessId = c.get("business").id;
-    const { number, forwardedFrom } = c.req.valid("json");
+    const { number, forwardedFrom, allowedAddresses } = c.req.valid("json");
     const current = await getPhoneNumber(businessId);
     if (current && current.e164 !== number) {
       throw new ApiError(409, "Remove the number you have before you add another.");
     }
 
-    await connectPhoneLine(number);
-    if (!(await savePhoneNumber(businessId, number, forwardedFrom))) {
+    await connectPhoneLine({ number, allowedAddresses });
+    const line = { e164: number, forwardedFrom, allowedAddresses };
+    if (!(await savePhoneNumber(businessId, line))) {
       throw new ApiError(409, "That number is connected to another business.");
     }
     return c.body(null, 204);

@@ -139,6 +139,8 @@ export const phoneNumbers = pgTable(
     e164: text("e164").notNull().unique(),
     /** The number customers already had, whose calls are forwarded to this one. */
     forwardedFrom: text("forwarded_from"),
+    /** Where the phone provider's calls come from. Null on LiveKit Cloud, where nobody is asked. */
+    allowedAddresses: text("allowed_addresses").array(),
     /** Null until a call has proved that the number is connected. */
     lastCallAt: timestamp("last_call_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

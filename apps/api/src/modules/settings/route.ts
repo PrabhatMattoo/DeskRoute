@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { disclosureFor } from "../../domain/disclosure.ts";
 import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
+import { isOnLiveKitCloud } from "../../providers/livekit.ts";
 import { sipAddress } from "../../providers/phone-line.ts";
 import { updateBusiness } from "../../repositories/businesses.ts";
 import { jobsWithNobody } from "../../repositories/integrations.ts";
@@ -35,6 +36,7 @@ export const settings = new Hono<BusinessEnv>()
         phoneNumber: line && {
           number: line.e164,
           forwardedFrom: line.forwardedFrom,
+          allowedAddresses: line.allowedAddresses,
           lastCallAt: line.lastCallAt,
         },
         calendarChosen: business.calendarAccountId !== null,
@@ -46,6 +48,8 @@ export const settings = new Hono<BusinessEnv>()
         fallback: business.agentFallback,
       },
       sipAddress,
+      /** On a server of your own, which would otherwise take a call from anybody's computer. */
+      needsProviderAddresses: !isOnLiveKitCloud,
       /** What callers hear before the greeting today. */
       disclosure: disclosureFor(recordingEnabled(business)).text,
       setup: {

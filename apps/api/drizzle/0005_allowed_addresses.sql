@@ -1,0 +1,1 @@
+ALTER TABLE "phone_numbers" ADD COLUMN "allowed_addresses" text[];

@@ -12,18 +12,25 @@ export async function getPhoneNumber(businessId: string) {
   return rows[0] ?? null;
 }
 
+/** Every number of the install, whichever business it belongs to. */
+export async function listPhoneNumbers() {
+  return db.select().from(phoneNumbers).orderBy(phoneNumbers.createdAt);
+}
+
 /** False when the number belongs to another business. */
 export async function savePhoneNumber(
   businessId: string,
-  e164: string,
-  forwardedFrom: string | null,
+  {
+    e164,
+    ...details
+  }: { e164: string; forwardedFrom: string | null; allowedAddresses: string[] | null },
 ): Promise<boolean> {
   const saved = await db
     .insert(phoneNumbers)
-    .values({ businessId, e164, forwardedFrom })
+    .values({ businessId, e164, ...details })
     .onConflictDoUpdate({
       target: phoneNumbers.e164,
-      set: { forwardedFrom },
+      set: details,
       setWhere: eq(phoneNumbers.businessId, businessId),
     })
     .returning({ id: phoneNumbers.id });
