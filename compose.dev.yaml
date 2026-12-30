@@ -1,32 +1,30 @@
-# What `pnpm dev` and `pnpm test` need. The apps themselves run on your machine.
+# What `pnpm dev` and `pnpm test` need, as compose.yaml has it but for what is named here. The apps run on your machine.
 name: deskroute-dev
 
 services:
   postgres:
-    image: postgres:18.7-alpine
+    extends:
+      file: compose.yaml
+      service: postgres
+    restart: "no"
+    profiles: !reset []
+    networks: !reset []
     environment:
       POSTGRES_PASSWORD: deskroute
     ports:
       - "127.0.0.1:5442:5432"
-    configs:
-      - source: role
-        target: /docker-entrypoint-initdb.d/role.sql
-    volumes:
-      - postgres-data:/var/lib/postgresql
-    healthcheck:
-      # Over TCP, which the image opens only once role.sql has run.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U deskroute -d deskroute"]
-      interval: 1s
-      timeout: 3s
-      retries: 60
 
   livekit:
-    image: livekit/livekit-server:v1.14.1
-    profiles: [livekit]
+    extends:
+      file: compose.yaml
+      service: livekit
+    restart: "no"
+    depends_on: !reset []
+    networks: !reset []
     command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
-    environment:
+    environment: !override
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
-    ports:
+    ports: !override
       - "127.0.0.1:7880:7880"
       - "127.0.0.1:7881:7881"
       - "127.0.0.1:7882:7882/udp"

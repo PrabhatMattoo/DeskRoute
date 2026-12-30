@@ -33,16 +33,17 @@ describe("preparing .env", () => {
       BETTER_AUTH_SECRET: SECRET,
       S3_ENDPOINT: "https://s3",
       AGENT_API_KEY: SECRET,
+      DATABASE_PASSWORD: SECRET,
       LIVEKIT_API_KEY: SECRET,
       LIVEKIT_API_SECRET: SECRET,
-      COMPOSE_PROFILES: "livekit,recording",
+      COMPOSE_PROFILES: "database,livekit,recording",
     });
     expect(prepared.BETTER_AUTH_SECRET).not.toBe(prepared.AGENT_API_KEY);
   });
 
   /** A changed secret signs the owner out and makes the saved Google access unreadable. */
-  it("changes nothing that is set, and starts no server beside LiveKit Cloud", () => {
-    const set = `BETTER_AUTH_SECRET="#starts=like a note"\nAGENT_API_KEY = 'kept'\nLIVEKIT_URL=wss://a.livekit.cloud\nS3_ENDPOINT=https://s3\n`;
+  it("changes nothing that is set, and starts neither a LiveKit nor a database beside yours", () => {
+    const set = `BETTER_AUTH_SECRET="#starts=like a note"\nAGENT_API_KEY = 'kept'\nDATABASE_PASSWORD=kept\nLIVEKIT_URL=wss://a.livekit.cloud\nDATABASE_URL=postgresql://db\nS3_ENDPOINT=https://s3\n`;
     expect(prepareEnv(`${set}COMPOSE_PROFILES=livekit\n`)).toBe(
       `${set}COMPOSE_PROFILES=\n`,
     );

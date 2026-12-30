@@ -1,0 +1,230 @@
+# What runs on a server. The settings come from the .env beside it, and each container gets only its own.
+name: deskroute
+
+x-always: &always
+  restart: unless-stopped
+  # Docker's default keeps logs until the disk is full.
+  logging:
+    driver: local
+
+x-image: &image
+  image: ghcr.io/prabhatmattoo/deskroute:${DESKROUTE_VERSION:-latest}
+
+x-database-url: &database-url ${DATABASE_URL:-postgresql://deskroute:${DATABASE_PASSWORD}@postgres:5432/deskroute}
+
+x-livekit-settings: &livekit-settings
+  LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+
+# The agent gives its calls 10 minutes to end and up to 6 more to be saved. LiveKit waits as long.
+x-calls-end: &calls-end 16m
+
+x-answers: &answers >-
+  fetch(process.argv[1]).then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1))
+
+services:
+  caddy:
+    <<: *always
+    image: caddy:2.11.9-alpine
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+  api:
+    <<: [*always, *image]
+    working_dir: /app/apps/api
+    command: node src/index.ts
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *livekit-settings
+      PORT: 8090
+      LOG_LEVEL: ${LOG_LEVEL:-}
+      PUBLIC_URL: ${PUBLIC_URL}
+      DATABASE_URL: *database-url
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      AGENT_API_KEY: ${AGENT_API_KEY}
+      # Caddy passes a browser on to our own LiveKit, at the address of the dashboard.
+      LIVEKIT_BROWSER_URL: ${LIVEKIT_URL:-${PUBLIC_URL}}
+      LIVEKIT_SIP_URI: ${LIVEKIT_SIP_URI:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      KEEP_CALLS_DAYS: ${KEEP_CALLS_DAYS:-}
+    healthcheck:
+      test: [CMD, node, -e, *answers, "http://localhost:8090/api/health"]
+      interval: 30s
+      start_period: 2m
+      start_interval: 2s
+    networks: [default, database]
+
+  voice:
+    <<: [*always, *image]
+    working_dir: /app/apps/voice
+    # LiveKit's own logger writes what callers say at any lower level.
+    command: node src/worker.ts start --log-level error
+    depends_on:
+      api:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+        required: false
+    environment:
+      <<: *livekit-settings
+      API_URL: http://api:8090
+      AGENT_API_KEY: ${AGENT_API_KEY}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+    healthcheck:
+      test: [CMD, node, -e, *answers, "http://localhost:8081/"]
+      interval: 30s
+      start_period: 2m
+      start_interval: 2s
+    stop_grace_period: *calls-end
+
+  migrate:
+    <<: *image
+    working_dir: /app/apps/api
+    command: node src/db/migrate.ts
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    environment:
+      DATABASE_URL: *database-url
+    networks: [default, database]
+
+  postgres:
+    <<: *always
+    image: postgres:18.7-alpine
+    profiles: [database]
+    environment:
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    configs:
+      - source: role
+        target: /docker-entrypoint-initdb.d/role.sql
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, which the image opens only once role.sql has run.
+      test: pg_isready -h 127.0.0.1 -U deskroute -d deskroute
+      interval: 30s
+      start_period: 2m
+      start_interval: 1s
+    networks: [database]
+
+  livekit:
+    <<: *always
+    image: livekit/livekit-server:v1.14.1
+    profiles: [livekit]
+    depends_on: [redis]
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        redis: { address: "redis:6379" }
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: true
+          # So that the agent and the phone service reach it without leaving the server.
+          advertise_internal_ip: true
+        keys: { "${LIVEKIT_API_KEY}": "${LIVEKIT_API_SECRET}" }
+        logging: { level: error }
+    ports:
+      - "7881:7881"
+      - "7882:7882/udp"
+    stop_grace_period: *calls-end
+    networks: [default, livekit-state]
+
+  sip:
+    <<: *always
+    image: livekit/sip:v1.30.0
+    profiles: [livekit]
+    depends_on: [livekit]
+    environment:
+      # Errors alone, since it writes callers' numbers in every other line.
+      SIP_CONFIG_BODY: |
+        ws_url: ws://livekit:7880
+        api_key: "${LIVEKIT_API_KEY}"
+        api_secret: "${LIVEKIT_API_SECRET}"
+        redis: { address: "redis:6379" }
+        sip_port: 5060
+        rtp_port: 10000-10039
+        use_external_ip: true
+        logging: { level: error }
+    ports:
+      - "5060:5060"
+      - "5060:5060/udp"
+      # One for each call. Docker runs a process for every port and address family, so it is a short list on IPv4.
+      - "0.0.0.0:10000-10039:10000-10039/udp"
+    stop_grace_period: *calls-end
+    networks: [default, livekit-state]
+
+  redis:
+    <<: *always
+    image: redis:8.12.2-alpine
+    profiles: [livekit]
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks: [livekit-state]
+
+  egress:
+    <<: *always
+    image: livekit/egress:v1.16.0
+    profiles: [recording]
+    depends_on: [livekit]
+    environment:
+      EGRESS_CONFIG_BODY: |
+        ws_url: ws://livekit:7880
+        insecure: true
+        api_key: "${LIVEKIT_API_KEY}"
+        api_secret: "${LIVEKIT_API_SECRET}"
+        redis: { address: "redis:6379" }
+        logging: { level: error }
+        # Sound alone takes about 0.1 of a CPU. By default a whole one is set aside, and a second call goes unrecorded.
+        cpu_cost: { sdk_audio_room_composite_cpu_cost: 0.2 }
+    stop_grace_period: *calls-end
+    networks: [default, livekit-state]
+
+configs:
+  caddyfile:
+    content: |
+      ${PUBLIC_URL} {
+        @agent path /api/agent /api/agent/*
+        respond @agent 404
+        @livekit path /rtc /rtc/*
+        reverse_proxy @livekit livekit:7880
+        reverse_proxy api:8090
+      }
+  # DeskRoute never connects as an admin, and without a password the admin can't be reached over the network.
+  role:
+    content: |
+      CREATE ROLE deskroute LOGIN PASSWORD '${DATABASE_PASSWORD}';
+      CREATE DATABASE deskroute OWNER deskroute;
+      ALTER ROLE postgres PASSWORD NULL;
+
+networks:
+  database:
+    internal: true
+  livekit-state:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  redis-data:

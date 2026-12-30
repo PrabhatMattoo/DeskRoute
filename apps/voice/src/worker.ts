@@ -147,10 +147,14 @@ export default defineAgent<ProcessData>({
 
 if (import.meta.main) log.info("Started the agent");
 
+/** How long a stopped worker lets its calls go on. `compose.yaml` waits longer, so that they are saved as well. */
+const DRAIN_MS = 10 * 60 * 1_000;
+
 cli.runApp(
   new ServerOptions({
     agent: fileURLToPath(import.meta.url),
     agentName: "receptionist",
+    drainTimeout: DRAIN_MS,
     wsURL: env.LIVEKIT_URL,
     apiKey: env.LIVEKIT_API_KEY,
     apiSecret: env.LIVEKIT_API_SECRET,

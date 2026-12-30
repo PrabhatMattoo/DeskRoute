@@ -1,8 +1,9 @@
 #!/bin/sh
-# Fills in what .env leaves blank. A secret already set is never changed, since saved data can only be read with it.
+# Fills in what .env leaves blank, and saves the settings named after the file from the environment.
 set -eu
 
 file=${1:-.env}
+[ $# -eq 0 ] || shift
 if [ ! -f "$file" ]; then
   echo "There's no $file yet. Copy .env.example to $file." >&2
   exit 1
@@ -28,21 +29,26 @@ write_setting() {
   mv "$written" "$file"
 }
 
+# One already set is never changed, since saved data can only be read with it.
 fill_secret() {
   if is_set "$1"; then return; fi
   write_setting "$1" "$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')"
   echo "Filled in $1"
 }
 
+for name in "$@"; do write_setting "$name" "$(printenv "$name")"; done
+
 fill_secret BETTER_AUTH_SECRET
 fill_secret AGENT_API_KEY
+fill_secret DATABASE_PASSWORD
 
 # The parts of Compose this install needs, worked out each time so that nobody has to name them.
 profiles=
+if ! is_set DATABASE_URL; then profiles=database; fi
 if ! is_set LIVEKIT_URL; then
   fill_secret LIVEKIT_API_KEY
   fill_secret LIVEKIT_API_SECRET
-  profiles=livekit
-  if is_set S3_ENDPOINT; then profiles=livekit,recording; fi
+  profiles=$profiles,livekit
+  if is_set S3_ENDPOINT; then profiles=$profiles,recording; fi
 fi
-write_setting COMPOSE_PROFILES "$profiles"
+write_setting COMPOSE_PROFILES "${profiles#,}"

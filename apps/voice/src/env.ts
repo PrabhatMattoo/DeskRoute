@@ -1,7 +1,8 @@
 /** Reads `process.env` only. In development Node loads the two `.env` files in the project root into it. */
 import { z } from "zod";
 
-const envSchema = z.object({
+/** `compose.yaml` hands the agent these and nothing else. */
+export const envSchema = z.object({
   API_URL: z.url(),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "silent"]).default("info"),
   AGENT_API_KEY: z.string().min(32),

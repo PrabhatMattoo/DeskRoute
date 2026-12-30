@@ -65,7 +65,12 @@ export async function startCallRecording(
       new Output({
         config: {
           case: "file",
-          value: new FileOutput({ fileType: EncodedFileType.OGG, filepath: key }),
+          value: new FileOutput({
+            fileType: EncodedFileType.OGG,
+            filepath: key,
+            // A second file about the call, which would outlive it in the storage.
+            disableManifest: true,
+          }),
         },
       }),
     ],

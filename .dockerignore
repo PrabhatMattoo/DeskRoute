@@ -1,0 +1,12 @@
+# Only what the image is built from. A new file stays out until it is named here.
+*
+!apps
+!compose.yaml
+!.env.example
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!scripts/prepare-env.sh
+**/node_modules
+**/dist
+**/tests

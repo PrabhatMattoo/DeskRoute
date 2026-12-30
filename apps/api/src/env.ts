@@ -12,7 +12,8 @@ export const STORAGE = [
 
 const GOOGLE = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] as const;
 
-const envSchema = z
+/** `compose.yaml` hands the API each of these. */
+export const envSchema = z
   .object({
     PORT: z.coerce.number().int().positive(),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error", "silent"]).default("info"),
