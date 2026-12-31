@@ -56,16 +56,19 @@ describe("booking", () => {
     expect(offered).toEqual({
       service: "Colour",
       times: [
-        { slotId: "slot_1", time: "Thu Oct 8, 9:00 AM" },
-        { slotId: "slot_2", time: "Thu Oct 8, 9:15 AM" },
-        { slotId: "slot_3", time: "Thu Oct 8, 9:30 AM" },
+        { slotId: "slot_1", time: "Thursday, October 8 at 9:00 AM" },
+        { slotId: "slot_2", time: "Thursday, October 8 at 9:15 AM" },
+        { slotId: "slot_3", time: "Thursday, October 8 at 9:30 AM" },
       ],
     });
     const booked = (await tools.bookAppointment.execute(
       { slotId: "slot_2", callerName: "Dana" },
       run,
     )) as Booking;
-    expect(booked).toMatchObject({ time: "Thu Oct 8, 9:15 AM", service: "Colour" });
+    expect(booked).toMatchObject({
+      time: "Thursday, October 8 at 9:15 AM",
+      service: "Colour",
+    });
     await runJobs();
     expect([...google.events().values()]).toMatchObject([
       { summary: "Colour 9:15–10:15 AM — Dana" },
@@ -76,7 +79,7 @@ describe("booking", () => {
       {
         appointmentId: booked.appointmentId,
         service: "Colour",
-        time: "Thu Oct 8, 9:15 AM",
+        time: "Thursday, October 8 at 9:15 AM",
         status: "confirmed",
       },
     ]);
@@ -101,7 +104,7 @@ describe("booking", () => {
     const { appointmentId } = await bookFirst();
     await tools.cancelAppointment.execute({ appointmentId }, run);
 
-    expect((await bookFirst()).time).toBe("Thu Oct 8, 9:00 AM");
+    expect((await bookFirst()).time).toBe("Thursday, October 8 at 9:00 AM");
     expect(await rowsOf.appointments()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ status: "cancelled" }),
@@ -124,9 +127,9 @@ describe("booking", () => {
       run,
     )) as Offer;
     expect(times.map(({ time }) => time)).toEqual([
-      "Thu Oct 8, 10:15 AM",
-      "Thu Oct 8, 10:30 AM",
-      "Thu Oct 8, 10:45 AM",
+      "Thursday, October 8 at 10:15 AM",
+      "Thursday, October 8 at 10:30 AM",
+      "Thursday, October 8 at 10:45 AM",
     ]);
     const moved = await tools.rescheduleAppointment.execute(
       { appointmentId, slotId: times[1]!.slotId },
@@ -134,7 +137,10 @@ describe("booking", () => {
     );
     await runJobs();
 
-    expect(moved).toMatchObject({ appointmentId, time: "Thu Oct 8, 10:30 AM" });
+    expect(moved).toMatchObject({
+      appointmentId,
+      time: "Thursday, October 8 at 10:30 AM",
+    });
     expect([...google.events().values()]).toMatchObject([
       { summary: "Colour 10:30–11:30 AM — Dana" },
     ]);
@@ -167,9 +173,9 @@ describe("booking", () => {
     expect(answer).toMatchObject({
       result: expect.stringMatching(/^Not booked/),
       times: [
-        { slotId: "slot_4", time: "Thu Oct 8, 10:00 AM" },
-        { slotId: "slot_5", time: "Thu Oct 8, 10:15 AM" },
-        { slotId: "slot_6", time: "Thu Oct 8, 10:30 AM" },
+        { slotId: "slot_4", time: "Thursday, October 8 at 10:00 AM" },
+        { slotId: "slot_5", time: "Thursday, October 8 at 10:15 AM" },
+        { slotId: "slot_6", time: "Thursday, October 8 at 10:30 AM" },
       ],
     });
     expect(call.wasBooked).toBe(false);
@@ -180,7 +186,7 @@ describe("booking", () => {
     const saturday = { ...TOMORROW, preferredDate: "2026-10-10" };
     expect(await tools.checkAvailability.execute(saturday, run)).toMatchObject({
       note: expect.stringContaining("closed on Saturday, October 10"),
-      times: [{ time: "Mon Oct 12, 9:00 AM" }, {}, {}],
+      times: [{ time: "Monday, October 12 at 9:00 AM" }, {}, {}],
     });
   });
 });

@@ -2,11 +2,9 @@ import { llm } from "@livekit/agents";
 import type { OpenedCall, TranscriptEntry } from "../api.ts";
 import { buildLLM } from "./pipeline.ts";
 
-const SUMMARY_PROMPT = `Summarize this phone call in 3-4 sentences. Focus on:
-- What the caller wanted
-- What was resolved or answered
-- Any follow-ups needed (unanswered questions, callbacks, bookings to confirm)
-Keep it factual and concise. Do not use bullet points.`;
+const SUMMARY_PROMPT = `Summarize this phone call for the business owner in at most four sentences.
+Say what the caller wanted, what the agent answered or booked, and what the team still has to do.
+Write only what was said in the call, in plain sentences without lists.`;
 
 const MIN_SUMMARY_ENTRIES = 3;
 

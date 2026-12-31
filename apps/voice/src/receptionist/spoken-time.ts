@@ -1,18 +1,16 @@
 /** Always an explicit `timeZone`: the worker runs in UTC and the business does not. */
 
-/** "Wed Aug 19, 2:00 PM". The comma before the time is where a person pauses. */
+/** "Wednesday, August 19 at 2:00 PM". */
 export function describeTime(start: string, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
-    weekday: "short",
+    weekday: "long",
     day: "numeric",
-    month: "short",
+    month: "long",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-  })
-    .format(new Date(start))
-    .replace(",", "");
+  }).format(new Date(start));
 }
 
 /** "Sunday, August 23", for a calendar date with no time of its own. */

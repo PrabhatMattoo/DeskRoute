@@ -77,6 +77,15 @@ describe("the caller", () => {
   });
 });
 
+it("offers no booking, and gives no reason, when the business can't take one", () => {
+  const opened = makeOpenedCall({ business: { ...business, takesBookings: false } });
+  const tools = createAgentTools(startCall({ opened } as never, {} as never));
+
+  expect(buildSystemPrompt(opened)).toContain("You can't book or move appointments");
+  expect(buildSystemPrompt(opened)).not.toMatch(/calendar/i);
+  expect(Object.keys(tools)).not.toContain("checkAvailability");
+});
+
 /** When to use a tool is on the tool, where the model reads it as it chooses. */
 it("never names a tool", () => {
   const opened = makeOpenedCall({

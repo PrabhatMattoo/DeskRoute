@@ -21,6 +21,10 @@ export type Call = OpenedCall &
     leftQuestion: boolean;
   };
 
+/** Booking needs a calendar to read and a service to book. */
+export const canBook = ({ business, services }: OpenedCall): boolean =>
+  business.takesBookings && services.length > 0;
+
 export function startCall({ opened, ...apis }: OpenCall, log: Logger): Call {
   return {
     ...opened,
