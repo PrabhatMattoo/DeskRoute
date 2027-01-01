@@ -40,7 +40,7 @@ export function TestAgentControl() {
   return (
     <Button size="lg" className="w-30" onClick={() => start()} disabled={loading}>
       {loading ? <Loader2 className="animate-spin" /> : <Mic />}
-      {loading ? 'Connecting' : 'Test Agent'}
+      {loading ? 'Connecting' : 'Test agent'}
     </Button>
   )
 }

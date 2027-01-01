@@ -75,7 +75,10 @@ export async function checkUsesTools(
     },
   );
   if (ok && usedTool(JSON.parse(text))) return;
-  throw new ApiError(400, "That model can't book appointments. Choose another.");
+  throw new ApiError(
+    400,
+    "That model didn't pass the booking check. Choose another model.",
+  );
 }
 
 function usedTool(answer: unknown): boolean {

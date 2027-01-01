@@ -75,9 +75,9 @@ export function AnswerDrawer({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Delete answer"
-        description="The next caller who asks is passed to you. This can't be undone."
-        confirmLabel="Delete"
+        title="Delete this answer?"
+        description="Your agent will pass this question on to you again. This can't be undone."
+        confirmLabel="Delete answer"
         variant="destructive"
         onConfirm={async () => {
           await remove.mutateAsync(id)

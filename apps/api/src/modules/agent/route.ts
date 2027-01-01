@@ -51,7 +51,7 @@ async function rememberName(c: Context<CallEnv>, name: string | null): Promise<b
 
 async function serviceOf(c: Context<CallEnv>, serviceId: string) {
   const service = await getService(c.get("business").id, serviceId);
-  if (!service) throw new ApiError(404, "That service isn't here any more.");
+  if (!service) throw new ApiError(404, "The service wasn't found.");
   return service;
 }
 

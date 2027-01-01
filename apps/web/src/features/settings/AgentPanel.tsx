@@ -29,7 +29,7 @@ const PHRASES: Phrase[] = [
   },
   {
     field: 'fallback',
-    title: "When it can't answer",
+    title: "When your agent can't answer",
   },
 ]
 
@@ -73,7 +73,7 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
       ),
     onSuccess: (_data, next) => {
       void qc.invalidateQueries({ queryKey: keys.settings })
-      toast.success(next ? 'Calls are recorded' : 'Calls are no longer recorded')
+      toast.success(next ? 'Recording turned on' : 'Recording turned off')
     },
     onError: (_err, next) => setRecordCalls(!next),
   })
@@ -82,7 +82,7 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
     <SettingsPage title="Agent" description="Who answers, and what they say">
       <Section
         title="Before your greeting"
-        lede="Said first on every call. The wording is fixed."
+        lede="Your agent says this first on every call. The words can't be changed."
       >
         <li className="p-4">
           <p className="leading-relaxed text-foreground">
@@ -105,16 +105,16 @@ export function AgentPanel({ settings }: { settings: AppSettings }) {
           description={
             settings.business.storageConfigured
               ? 'Callers hear that the call is recorded'
-              : 'This server has no storage for recordings yet'
+              : "Needs S3 storage in the server's settings"
           }
         >
           <Switch
-            checked={recordCalls}
+            checked={settings.business.storageConfigured && recordCalls}
             onCheckedChange={(next) => {
               setRecordCalls(next)
               saveRecording.mutate(next)
             }}
-            disabled={saveRecording.isPending}
+            disabled={!settings.business.storageConfigured || saveRecording.isPending}
             aria-label="Record calls"
           />
         </Row>

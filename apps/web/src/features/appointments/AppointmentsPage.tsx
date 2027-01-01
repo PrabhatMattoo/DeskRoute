@@ -54,8 +54,9 @@ export function AppointmentsPage() {
 
   const undated = useMemo(() => appointments.filter((a) => !a.startTime), [appointments])
   const shown = byDay.get(selected) ?? []
+  const booked = shown.filter(({ status }) => status === 'confirmed')
 
-  const totalMinutes = shown.reduce(
+  const totalMinutes = booked.reduce(
     (sum, a) => sum + (minutesBetween(a.startTime, a.endTime) ?? 0),
     0,
   )
@@ -132,8 +133,8 @@ export function AppointmentsPage() {
             : nameDay(selected, { weekday: 'long', month: 'long', day: 'numeric' })}
         </h2>
         <span className="text-muted-foreground tabular-nums">
-          {shown.length > 0 &&
-            `${shown.length} booked${totalMinutes > 0 ? `, ${Math.round((totalMinutes / 60) * 10) / 10} hr` : ''}`}
+          {booked.length > 0 &&
+            `${booked.length} booked${totalMinutes > 0 ? `, ${Math.round((totalMinutes / 60) * 10) / 10} hr` : ''}`}
         </span>
       </div>
       <div className="border-t border-border">
@@ -186,8 +187,8 @@ export function AppointmentsPage() {
       {undated.length > 0 && (
         <p className="mt-5 px-2.5 text-muted-foreground">
           {undated.length}{' '}
-          {undated.length === 1 ? 'appointment has' : 'appointments have'} no time yet, so
-          they do not appear on a day.
+          {undated.length === 1 ? 'appointment has' : 'appointments have'} no time yet and
+          {undated.length === 1 ? " isn't" : " aren't"} shown on any day.
         </p>
       )}
     </PageContainer>

@@ -18,7 +18,7 @@ export function isRefusal(err: unknown): boolean {
 /** The API's own sentence when it sent one, as `detail` in its Problem Details. */
 export function failureMessage(
   err: unknown,
-  fallback = "DeskRoute isn't answering. Check your connection, then try again.",
+  fallback = "DeskRoute isn't answering. Check your connection and try again.",
 ): string {
   if (!(err instanceof DetailedError)) return fallback
   const detail: unknown = err.detail?.data?.detail

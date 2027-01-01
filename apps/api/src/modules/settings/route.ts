@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { disclosureFor } from "../../domain/disclosure.ts";
+import { env } from "../../env.ts";
 import { recordingEnabled, storageConfigured } from "../../providers/storage.ts";
 import { isOnLiveKitCloud } from "../../providers/livekit.ts";
 import { sipAddress } from "../../providers/phone-line.ts";
@@ -52,6 +53,7 @@ export const settings = new Hono<BusinessEnv>()
       needsProviderAddresses: !isOnLiveKitCloud,
       /** What callers hear before the greeting today. */
       disclosure: disclosureFor(recordingEnabled(business)).text,
+      keepCallsDays: env.KEEP_CALLS_DAYS,
       setup: {
         hoursSeen: business.hoursSeen,
         needsModels: jobsWithNobody(business).length > 0,

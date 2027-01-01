@@ -11,7 +11,10 @@ import { jobsWithNobody } from "../../repositories/integrations.ts";
 export const testSession = new Hono<BusinessEnv>().post("/", async (c) => {
   const business = c.get("business");
   if (jobsWithNobody(business).length > 0) {
-    throw new ApiError(400, "Your agent has no AI models yet. Connect a provider first.");
+    throw new ApiError(
+      400,
+      "Your agent needs models to hear, think and speak. Choose the missing ones in Integrations.",
+    );
   }
   const businessId = business.id;
   const roomName = `test-${businessId}-${Date.now()}`;

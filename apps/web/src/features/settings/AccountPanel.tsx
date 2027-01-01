@@ -50,7 +50,8 @@ export function AccountPanel() {
       <PasswordSection />
 
       <SaveBar
-        changes={name.trim() && name !== saved ? ['name'] : []}
+        changes={name !== saved ? ['name'] : []}
+        problem={name.trim() ? null : 'Enter your name.'}
         saving={save.isPending}
         onSave={() => save.mutate()}
         onDiscard={() => setDraft(null)}

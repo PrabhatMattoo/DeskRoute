@@ -14,7 +14,7 @@ import {
 import type { BusinessEnv } from "../../types.ts";
 import { body, idParam, query } from "../../validate.ts";
 
-const questionNotFound = () => new ApiError(404, "That question isn't here any more.");
+const questionNotFound = () => new ApiError(404, "The question wasn't found.");
 
 export const questions = new Hono<BusinessEnv>()
   .get("/", query(questionsQuerySchema), async (c) =>

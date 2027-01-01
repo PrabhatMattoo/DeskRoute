@@ -51,7 +51,7 @@ function ProviderAddresses({
       stacked
       htmlFor="provider-addresses"
       title="Provider's addresses"
-      description="Only calls from these reach your agent"
+      description="Only calls from these addresses reach your agent"
     >
       <Textarea
         id="provider-addresses"
@@ -105,11 +105,16 @@ function NewNumber({ needsAddresses }: { needsAddresses: boolean }) {
 }
 
 function SipAddress({ address }: { address: string }) {
-  const copy = () =>
-    navigator.clipboard.writeText(address).then(
-      () => toast.success('Address copied'),
-      () => toast.error("The address wasn't copied. Select it and copy it by hand."),
-    )
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address)
+      toast.success('Address copied')
+    } catch {
+      toast.error(
+        "The address couldn't be copied. Select the address and copy it by hand.",
+      )
+    }
+  }
 
   return (
     <Row
@@ -184,7 +189,7 @@ function LineSettings({ line, needsAddresses }: { line: Line; needsAddresses: bo
   )
 }
 
-function RemoveNumber() {
+function RemoveNumber({ number }: { number: string }) {
   const qc = useQueryClient()
   const remove = useMutation({
     mutationFn: () => parseResponse(client.admin['phone-number'].$delete()),
@@ -197,8 +202,8 @@ function RemoveNumber() {
   return (
     <DisconnectButton
       verb="Remove"
-      title="Remove number"
-      description="Your agent stops answering it. The number stays with your provider."
+      title={`Remove ${formatPhone(number)}?`}
+      description="Your agent will stop answering this number. The number stays with your provider."
       onConfirm={() => remove.mutateAsync()}
     />
   )
@@ -220,7 +225,7 @@ export function PhoneNumberPage({ settings }: { settings: AppSettings }) {
         {!settings.sipAddress ? (
           <Row
             title="Number"
-            description="Phone calls aren't set up on this server yet. The person who runs it can add them."
+            description="Phone calls aren't set up here. SELFHOST.md has the steps."
           />
         ) : !line ? (
           <NewNumber needsAddresses={needsAddresses} />
@@ -230,10 +235,10 @@ export function PhoneNumberPage({ settings }: { settings: AppSettings }) {
               title="Number"
               description={
                 isAwaitingAddresses(settings)
-                  ? "It can't be called until you give your provider's addresses"
+                  ? "This number can't be called until you add your provider's addresses"
                   : line.lastCallAt
                     ? `Last call ${formatDateTime(line.lastCallAt, zone)}`
-                    : 'Call it once to finish the setup'
+                    : 'Call the number once to finish the setup'
               }
             >
               <span className="tabular-nums">{formatPhone(line.number)}</span>
@@ -248,7 +253,7 @@ export function PhoneNumberPage({ settings }: { settings: AppSettings }) {
           </>
         )}
       </Section>
-      {line && <RemoveNumber />}
+      {line && <RemoveNumber number={line.number} />}
     </IntegrationLayout>
   )
 }

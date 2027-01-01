@@ -39,8 +39,8 @@ function SetupLinkNeeded() {
           Open your setup link
         </h1>
         <p className="mt-1 text-muted-foreground">
-          This DeskRoute has no owner yet. The setup link creates the first account, and
-          the server prints it when it starts.
+          This DeskRoute has no account yet. The installer printed a link that creates
+          one. To see the link again, run the install command again.
         </p>
       </div>
     </Centred>
@@ -90,7 +90,7 @@ export function SignInPage() {
         </h1>
         {registrationOpen && (
           <p className="mt-1 text-muted-foreground">
-            You're the first person here, so this account owns this DeskRoute.
+            This account will own this DeskRoute.
           </p>
         )}
       </div>

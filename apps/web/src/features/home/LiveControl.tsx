@@ -8,12 +8,23 @@ import {
 } from '@livekit/components-react'
 import { RoomEvent, TokenSource } from 'livekit-client'
 import { Loader2, PhoneOff } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 
 export interface TestSessionData {
   serverUrl: string
   token: string
   roomName: string
+}
+
+/** The names that browsers give a microphone that is refused, and one that isn't there. */
+function startProblem(err: unknown): string {
+  const name = err instanceof Error ? err.name : ''
+  if (name === 'NotAllowedError')
+    return 'The browser blocked the microphone. Allow the microphone for this page and test again.'
+  if (name === 'NotFoundError')
+    return 'No microphone was found. Connect a microphone and test again.'
+  return "The test call couldn't connect. Try again."
 }
 
 function LivePill({ onEnd }: { onEnd: () => void }) {
@@ -54,6 +65,7 @@ export default function LiveControl({
 
   const session = useSession(tokenSource, { agentName: 'receptionist' })
   const teardownRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const hasLeftRef = useRef(false)
 
   useEffect(() => {
     /* Teardown is deferred a tick so StrictMode's throwaway unmount and remount
@@ -62,15 +74,22 @@ export default function LiveControl({
       clearTimeout(teardownRef.current)
       teardownRef.current = undefined
     } else {
-      void session.start()
+      session.start().catch((err: unknown) => {
+        // Ending a test that is still connecting fails it too.
+        if (hasLeftRef.current) return
+        toast.error(startProblem(err))
+        onEnd()
+      })
     }
+    hasLeftRef.current = false
     return () => {
+      hasLeftRef.current = true
       teardownRef.current = setTimeout(() => {
         void session.end()
         teardownRef.current = undefined
       }, 0)
     }
-  }, [session])
+  }, [session, onEnd])
 
   // The agent hangs up by closing the room.
   const { room } = session

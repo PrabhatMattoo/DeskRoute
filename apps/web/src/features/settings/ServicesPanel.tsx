@@ -69,8 +69,11 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
       const before = r.id ? original.get(r.id) : undefined
       return before && serviceChanged(r, before)
     }).length
-    const touched = removed + added + edited
-    if (touched > 0) out.push(`${touched} ${touched === 1 ? 'service' : 'services'}`)
+    const count = (n: number, done: string) =>
+      n > 0 && out.push(`${n} ${n === 1 ? 'service' : 'services'} ${done}`)
+    count(added, 'added')
+    count(edited, 'changed')
+    count(removed, 'deleted')
     return out
   }, [rows, server])
 
@@ -81,12 +84,10 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
     resetDraft()
   })
 
-  const unnamed = rows.some((r) => !r.name.trim())
-
   /* The agent books a service by name, so two rows sharing one leave it unable
      to tell them apart. `services_business_name_idx` holds the same line. */
-  const named = rows.map((r) => r.name.trim().toLowerCase()).filter(Boolean)
-  const duplicated = new Set(named).size < named.length
+  const names = rows.map((r) => r.name.trim().toLowerCase())
+  const repeated = rows.find((_, i) => names.indexOf(names[i]!) !== i)
 
   const save = useMutation({
     mutationFn: async () => {
@@ -125,6 +126,8 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
       await qc.invalidateQueries({ queryKey: keys.settings })
       toast.success('Services saved')
     },
+    // What was saved before the failure is not sent again.
+    onError: () => qc.invalidateQueries({ queryKey: keys.settings }),
   })
 
   function discard() {
@@ -199,7 +202,7 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
           saveDisabled={!draft.value.name.trim()}
           onSave={commit}
           onRemove={draft.index === null ? undefined : removeDraft}
-          removeLabel="Remove service"
+          removeLabel="Delete service"
         >
           <SubRow title="Name" htmlFor="svc-name">
             <Input
@@ -248,7 +251,11 @@ export function ServicesPanel({ settings }: { settings: AppSettings }) {
       )}
 
       <SaveBar
-        changes={unnamed || duplicated ? [] : changes}
+        changes={changes}
+        problem={
+          repeated &&
+          `Two services are called "${repeated.name.trim()}". Rename one of them.`
+        }
         saving={save.isPending}
         onSave={() => save.mutate()}
         onDiscard={discard}

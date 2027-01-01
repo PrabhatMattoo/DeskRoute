@@ -14,10 +14,12 @@ export function SetupChecklist({ items }: { items: SetupItem[] }) {
     <section className="mb-8">
       <div className="mb-3">
         <h2 className="text-base font-semibold tracking-tight text-foreground">
-          Get your agent ready to book
+          Get your agent ready
         </h2>
         <p className="mt-0.5 max-w-[62ch] text-muted-foreground">
-          Without your services and a calendar, it can only take a message.
+          {items.some(({ id }) => id === 'models')
+            ? "Your agent can't answer calls until an AI provider is connected."
+            : 'Booking needs your services, your opening hours and a calendar.'}
         </p>
       </div>
 
@@ -81,11 +83,7 @@ export function SetupBanner({ items }: { items: SetupItem[] }) {
   const [next] = missing
   if (!next) return null
 
-  const names = missing.map((i) => i.title.replace(/^(Add|Set|Connect) (your )?/, ''))
-  const list =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  const steps = missing.map(({ title }) => title.charAt(0).toLowerCase() + title.slice(1))
 
   return (
     <div
@@ -94,7 +92,7 @@ export function SetupBanner({ items }: { items: SetupItem[] }) {
     >
       <p className="min-w-0">
         Setup isn't finished.{' '}
-        <span className="text-muted-foreground">Your agent still needs {list}.</span>
+        <span className="text-muted-foreground">Left to do: {steps.join(', ')}.</span>
       </p>
       <Button size="sm" render={<Link to={next.to} />} nativeButton={false}>
         Finish setup

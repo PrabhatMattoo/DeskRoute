@@ -33,6 +33,7 @@ export function KeySection({
   const [isReplacing, setIsReplacing] = useState(false)
 
   const connect = useMutation({
+    meta: { showsFailure: true },
     mutationFn: () =>
       parseResponse(
         client.admin.integrations.keys[':provider'].$put({
@@ -43,7 +44,11 @@ export function KeySection({
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.integrations })
       stop()
-      toast.success(saved ? 'Key replaced' : `${name} connected`)
+      if (saved) toast.success('Key replaced')
+      else
+        toast.success(`${name} connected`, {
+          description: `Turn on what ${name} should do.`,
+        })
     },
   })
   const stop = () => {

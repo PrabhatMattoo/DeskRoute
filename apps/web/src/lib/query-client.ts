@@ -2,6 +2,13 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { failureMessage, failureStatus, isRefusal } from './request-failure'
 
+declare module '@tanstack/react-query' {
+  interface Register {
+    /** For a form that shows its own failure beside the field. */
+    mutationMeta: { showsFailure?: boolean }
+  }
+}
+
 /** A full page load, so nothing the last person saw stays in memory. */
 export function openSignIn() {
   window.location.assign('/sign-in')
@@ -14,9 +21,9 @@ export const queryClient = new QueryClient({
     },
   }),
   mutationCache: new MutationCache({
-    onError: (err) => {
+    onError: (err, _variables, _result, { meta }) => {
       if (failureStatus(err) === 401) openSignIn()
-      else toast.error(failureMessage(err))
+      else if (!meta?.showsFailure) toast.error(failureMessage(err))
     },
   }),
   defaultOptions: {

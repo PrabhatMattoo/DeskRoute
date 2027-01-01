@@ -7,7 +7,7 @@ import { getPresignedRecordingUrl } from "../../providers/storage.ts";
 import { callsQuerySchema } from "../../schemas.ts";
 import { idParam, query } from "../../validate.ts";
 
-const callNotFound = () => new ApiError(404, "That call isn't here any more.");
+const callNotFound = () => new ApiError(404, "The call wasn't found.");
 
 export const calls = new Hono<BusinessEnv>()
   .get("/", query(callsQuerySchema), async (c) => {

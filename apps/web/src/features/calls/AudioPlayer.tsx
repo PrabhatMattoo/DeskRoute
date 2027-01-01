@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Play, Pause } from 'lucide-react'
+import { toast } from 'sonner'
 import { keys, fetchers } from '@/lib/queries'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,11 @@ export function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) {
   const [duration, setDuration] = useState(0)
 
   // Pre-signed URLs expire in about an hour, so they are never cached.
-  const { data: recording, isLoading } = useQuery({
+  const {
+    data: recording,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: keys.callRecording(callId),
     queryFn: () => fetchers.callRecording(callId),
     enabled: hasRecording,
@@ -37,7 +42,7 @@ export function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) {
     } else {
       a.play()
         .then(() => setPlaying(true))
-        .catch(() => {})
+        .catch(() => toast.error("The recording couldn't be played. Reload the page."))
     }
   }
 
@@ -53,13 +58,20 @@ export function AudioPlayer({ callId, hasRecording }: AudioPlayerProps) {
     `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
   if (!hasRecording) {
-    return <p className="text-muted-foreground">No recording available for this call.</p>
+    return <p className="text-muted-foreground">This call has no recording.</p>
   }
 
   if (isLoading) return <Skeleton className="h-14 w-full rounded-lg" />
 
   if (!recording) {
-    return <p className="text-muted-foreground">The recording didn't load. Try again.</p>
+    return (
+      <div className="flex items-center gap-3">
+        <p className="text-muted-foreground">The recording couldn't be loaded.</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>
+          Try again
+        </Button>
+      </div>
+    )
   }
 
   return (

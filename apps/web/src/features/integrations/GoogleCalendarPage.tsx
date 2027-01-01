@@ -99,8 +99,8 @@ function DisconnectCalendar() {
   return (
     <DisconnectButton
       verb="Disconnect"
-      title="Disconnect Google Calendar"
-      description="Your agent stops booking. Existing appointments stay in the calendar."
+      title="Disconnect Google Calendar?"
+      description="Your agent will stop booking. Appointments stay in the calendar, and DeskRoute keeps its access to your Google account."
       onConfirm={() => disconnect.mutateAsync()}
     />
   )
@@ -140,8 +140,12 @@ export function GoogleCalendarPage() {
     params.has('error') && !status?.connected
       ? authMessage(params.get('error'))
       : status?.broken
-        ? "Google ended your agent's access, so it can't book. Connect again."
-        : null
+        ? status.calendars.length > 0
+          ? "The calendar you chose isn't available. Choose another calendar."
+          : "DeskRoute lost access to your Google account. Your agent can't book until you connect again."
+        : status?.isMissingPermission
+          ? 'Your agent needs every permission that Google asks about. Connect again and allow them all.'
+          : null
 
   return (
     <IntegrationLayout
@@ -160,7 +164,7 @@ export function GoogleCalendarPage() {
       ) : (
         <Section title="Calendar">
           {!status ? (
-            <Row title="Google account" description="Google isn't answering">
+            <Row title="Google account" description="The calendar couldn't be checked">
               <Button variant="outline" onClick={() => refetch()}>
                 Try again
               </Button>
@@ -168,7 +172,7 @@ export function GoogleCalendarPage() {
           ) : !status.googleConfigured ? (
             <Row
               title="Google account"
-              description="Not set up on this server yet. The person who runs it can add it."
+              description="Needs a Google app of your own. SELFHOST.md has the steps."
             />
           ) : (
             <>

@@ -48,7 +48,7 @@ describe("the calendar status", () => {
     expect((await read()).status).toBe(500);
   });
 
-  it("leaves out an account whose owner did not allow the calendar", async () => {
+  it("leaves out an account whose owner did not allow the calendar, and says so", async () => {
     const google = fakeGoogle();
     const { ownerId, cookie } = await signUpOwner();
     await makeGoogleAccount(ownerId, { scope: "openid,email,profile" });
@@ -60,6 +60,7 @@ describe("the calendar status", () => {
       calendars: [],
       connected: null,
       broken: false,
+      isMissingPermission: true,
     });
   });
 });

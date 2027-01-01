@@ -12,16 +12,21 @@ export function ErrorPage() {
         <div className="flex size-10 items-center justify-center rounded-lg bg-destructive/10">
           <AlertTriangle className="size-5 text-destructive" strokeWidth={1.75} />
         </div>
-        <h1 className="text-base font-semibold text-foreground">This page didn't open</h1>
+        <h1 className="text-base font-semibold text-foreground">
+          This page couldn't be opened
+        </h1>
         <p className="leading-relaxed text-muted-foreground">
-          {failureMessage(error, "DeskRoute isn't answering. Try again in a moment.")}
+          {failureMessage(
+            error,
+            "DeskRoute isn't answering, or this page has an internal error. Try again.",
+          )}
         </p>
         <div className="mt-1 flex gap-2">
           {!isRefusal(error) && (
             <Button onClick={() => window.location.reload()}>Try again</Button>
           )}
           <Button variant="outline" onClick={() => window.location.assign('/')}>
-            Go home
+            Go to Home
           </Button>
         </div>
       </div>

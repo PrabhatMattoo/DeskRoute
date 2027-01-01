@@ -68,7 +68,7 @@ export function IntegrationsPage() {
 
   return (
     <PageContainer size="form">
-      <PageHeader title="Integrations" description="The services your agent works with" />
+      <PageHeader title="Integrations" description="What your agent works with" />
       {!settings || !integrations ? (
         <Skeleton className="h-96 w-full rounded-xl" />
       ) : (

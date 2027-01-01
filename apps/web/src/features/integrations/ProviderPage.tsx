@@ -57,7 +57,7 @@ export function ProviderPage({ integrations, provider }: ProviderPageProps) {
         setDrafts((all) => ({ ...all, [job]: {} }))
       }
     },
-    onSuccess: () => toast.success('Saved'),
+    onSuccess: () => toast.success('Models saved'),
   })
   const disconnect = useMutation({
     mutationFn: (id: AiProvider) =>
@@ -72,9 +72,10 @@ export function ProviderPage({ integrations, provider }: ProviderPageProps) {
   })
 
   const inUse = states.filter(({ isSaved }) => isSaved).map(({ job }) => job)
-  const nobody = integrations.hasLiveKitInference ? LIVEKIT_NAME : 'nobody'
+  /** LiveKit takes a job back on its cloud, and nobody does on a server of your own. */
+  const fallback = integrations.hasLiveKitInference ? LIVEKIT_NAME : null
   const nameOf = (id: AiProvider | null) =>
-    integrations.providers.find((each) => each.provider === id)?.name ?? nobody
+    integrations.providers.find((each) => each.provider === id)?.name ?? fallback
 
   return (
     <IntegrationLayout
@@ -94,7 +95,7 @@ export function ProviderPage({ integrations, provider }: ProviderPageProps) {
             state={state}
             provider={entry?.name ?? LIVEKIT_NAME}
             doneBy={nameOf(state.chosen.provider)}
-            fallsBackTo={nobody}
+            fallsBackTo={fallback}
             // LiveKit is what a job goes back to, so it stops only when another one starts.
             isLocked={provider === null && state.isSaved}
             onChange={(draft) => setDrafts((all) => ({ ...all, [state.job]: draft }))}
@@ -104,11 +105,13 @@ export function ProviderPage({ integrations, provider }: ProviderPageProps) {
       {provider && isConnected && (
         <DisconnectButton
           verb="Disconnect"
-          title={`Disconnect ${entry?.name}`}
+          title={`Disconnect ${entry?.name}?`}
           description={
-            inUse.length
-              ? `${inWords(inUse)} ${inUse.length === 1 ? 'goes' : 'go'} back to ${nobody}. The key is deleted.`
-              : 'The key is deleted.'
+            inUse.length === 0
+              ? 'The key will be deleted.'
+              : fallback
+                ? `${inWords(inUse)} will go back to ${fallback}. The key will be deleted.`
+                : `Your agent can't answer calls until you choose another provider for ${inWords(inUse).toLowerCase()}. The key will be deleted.`
           }
           onConfirm={() => disconnect.mutateAsync(provider)}
         />

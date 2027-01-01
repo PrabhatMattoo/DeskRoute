@@ -14,8 +14,8 @@ export interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
-  confirmLabel?: string
-  cancelLabel?: string
+  /** The title's own verb. */
+  confirmLabel: string
   variant?: 'default' | 'destructive'
   onConfirm: () => void | Promise<void>
 }
@@ -29,8 +29,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
   variant = 'default',
   onConfirm,
 }: ConfirmDialogProps) {
@@ -59,14 +58,14 @@ export function ConfirmDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            {cancelLabel}
+            Cancel
           </Button>
           <Button
             variant={variant === 'destructive' ? 'destructive' : 'default'}
             onClick={handleConfirm}
             disabled={pending}
           >
-            {pending ? 'Working…' : confirmLabel}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
 import { Plus, X } from 'lucide-react'
@@ -51,10 +51,22 @@ function intervalProblem(intervals: TimeInterval[]): string | null {
   const sorted = [...intervals].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
   for (let i = 1; i < sorted.length; i++) {
     if (toMinutes(sorted[i]!.start) < toMinutes(sorted[i - 1]!.end)) {
-      return 'Periods on the same day cannot overlap'
+      return "Periods on the same day can't overlap"
     }
   }
   return null
+}
+
+/** An hour after the day's last one, for as long as the day allows. */
+function nextInterval(intervals: TimeInterval[]): TimeInterval {
+  const last = Math.max(...intervals.map(({ end }) => toMinutes(end)))
+  const toTime = (minutes: number) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  const latest = 24 * 60 - 1
+  return {
+    start: toTime(Math.min(last + 60, latest)),
+    end: toTime(Math.min(last + 4 * 60, latest)),
+  }
 }
 
 /** A phone opens its own time picker from anywhere in the field, so the icon only takes room there. */
@@ -158,6 +170,19 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
     },
   })
 
+  // The hours start filled in, so an owner who agrees with them has nothing to save.
+  const { mutate: markHoursSeen } = useMutation({
+    mutationFn: () =>
+      parseResponse(
+        client.admin.settings.$patch({ json: { setup: { hoursSeen: true } } }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.settings }),
+  })
+  const { hoursSeen } = settings.setup
+  useEffect(() => {
+    if (!hoursSeen) markHoursSeen()
+  }, [hoursSeen, markHoursSeen])
+
   function setDay(day: Weekday, intervals: TimeInterval[]) {
     setHours((h) => ({ ...h, weekly: { ...h.weekly, [day]: intervals } }))
   }
@@ -237,12 +262,10 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() =>
-                        setDay(day, [...intervals, { start: '14:00', end: '18:00' }])
-                      }
+                      onClick={() => setDay(day, [...intervals, nextInterval(intervals)])}
                     >
                       <Plus />
-                      Add a second period
+                      Add a period
                     </Button>
                   </>
                 )}
@@ -301,7 +324,7 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
           saveDisabled={!draft.value.date || !!intervalProblem(draft.value.intervals)}
           onSave={commit}
           onRemove={draft.index === null ? undefined : removeDraft}
-          removeLabel="Remove date"
+          removeLabel="Delete date"
         >
           <SubRow title="Date" htmlFor="hol-date">
             <DatePicker
@@ -311,7 +334,11 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
               className="w-field-md"
             />
           </SubRow>
-          <SubRow title="Reason" description="Only you see it" htmlFor="hol-reason">
+          <SubRow
+            title="Reason"
+            description="Your agent may tell callers"
+            htmlFor="hol-reason"
+          >
             <Input
               id="hol-reason"
               className="w-field-md"
@@ -379,7 +406,8 @@ export function HoursPanel({ settings }: { settings: AppSettings }) {
       </Section>
 
       <SaveBar
-        changes={hasProblem ? [] : changes}
+        changes={changes}
+        problem={hasProblem ? 'Some opening hours need correcting.' : null}
         saving={save.isPending}
         onSave={() => save.mutate()}
         onDiscard={() => {

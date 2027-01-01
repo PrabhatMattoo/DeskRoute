@@ -105,6 +105,7 @@ export function BusinessPanel({ settings }: { settings: AppSettings }) {
 
       <SaveBar
         changes={changed.map(({ name }) => name)}
+        problem={form.name.trim() ? null : 'Enter the name of your business.'}
         saving={save.isPending}
         onSave={() => save.mutate()}
         onDiscard={() => setDraft({})}

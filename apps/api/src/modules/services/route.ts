@@ -11,7 +11,7 @@ import { serviceDraftSchema } from "../../domain/schemas.ts";
 import { serviceUpdateSchema } from "../../schemas.ts";
 import { body, idParam } from "../../validate.ts";
 
-const serviceNotFound = () => new ApiError(404, "That service isn't here any more.");
+const serviceNotFound = () => new ApiError(404, "The service wasn't found.");
 
 export const services = new Hono<BusinessEnv>()
   .get("/", async (c) => c.json(await listServices(c.get("business").id)))

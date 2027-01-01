@@ -72,7 +72,7 @@ async function refuseOverLimit(tx: Transaction, businessId: string): Promise<voi
   if (total!.length <= ANSWERS_LIMIT) return;
   throw new ApiError(
     409,
-    "There isn't enough space for this answer. Shorten it, or delete one you no longer need.",
+    "There isn't enough space for this answer. Shorten the answer or delete another one.",
   );
 }
 

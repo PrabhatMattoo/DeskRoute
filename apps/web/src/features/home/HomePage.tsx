@@ -107,7 +107,7 @@ export function HomePage() {
         latest={RECENT_CALLS}
         empty={
           <p className="py-2 text-muted-foreground">
-            No calls yet. Press Test Agent, and the first one lands here.
+            No calls yet. Press Test agent to make the first call.
           </p>
         }
       />

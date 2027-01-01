@@ -61,7 +61,7 @@ export function CallDetailPage() {
   }
 
   const name = call.isTest
-    ? 'Your own test'
+    ? 'Test call'
     : (call.callerName ?? formatCaller(null, call.callerPhone))
   const length = formatDuration(call.startedAt, call.endedAt)
 
@@ -77,9 +77,7 @@ export function CallDetailPage() {
         <Fact label="Number">
           {call.callerPhone ? formatPhone(call.callerPhone) : 'No caller ID'}
         </Fact>
-        <Fact label="Length">
-          {length ?? (call.outcome ? 'Unknown' : 'Still running')}
-        </Fact>
+        <Fact label="Length">{length ?? (call.outcome ? 'Unknown' : 'In progress')}</Fact>
         <Fact label="Outcome">
           <StatusBadge value={call.outcome} config={callOutcomeConfig} />
         </Fact>
@@ -111,9 +109,7 @@ export function CallDetailPage() {
             </div>
           ))
         ) : (
-          <p className="py-3 text-muted-foreground">
-            No transcript was captured for this call.
-          </p>
+          <p className="py-3 text-muted-foreground">This call has no transcript.</p>
         )}
       </div>
     </PageContainer>

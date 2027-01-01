@@ -86,10 +86,12 @@ export function WaitingTab() {
         <EmptyState
           icon={AlertCircle}
           title="Nothing waiting"
-          description="New questions from callers land here."
+          description="What your agent passes on appears here."
         />
       ) : groups.length === 0 ? (
-        <p className="py-2 text-muted-foreground">Nothing matches that.</p>
+        <p className="py-2 text-muted-foreground">
+          No matching questions. Clear the search.
+        </p>
       ) : (
         <DataList
           columns={columns(zone)}

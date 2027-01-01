@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { parseResponse } from 'hono/client'
@@ -23,7 +23,8 @@ export function QueuePage() {
   const refresh = useRefreshQuestions()
   const zone = useAgentZone()
   const [params, setParams] = useSearchParams()
-  const [answer, setAnswer] = useState('')
+  /** By question, so that one skipped halfway keeps what was typed. */
+  const [answers, setAnswers] = useState<Record<string, string>>({})
 
   const waiting = useQuery({
     queryKey: keys.questions('waiting'),
@@ -39,7 +40,7 @@ export function QueuePage() {
   )
   const current = queue[index]
 
-  useEffect(() => setAnswer(''), [current?.id])
+  const answer = (current && answers[current.id]) ?? ''
 
   function goTo(next: number) {
     const target = queue[next]
@@ -58,13 +59,12 @@ export function QueuePage() {
         }),
       ),
     onSuccess: () => {
-      setAnswer('')
       const next = queue[index + 1]
       const p = new URLSearchParams(params)
       if (next) p.set('id', next.id)
       else p.delete('id')
       setParams(p, { replace: true })
-      toast.success('Answered. The next caller who asks gets it.')
+      toast.success('Answer saved')
     },
     // A refusal too, since it can mean another tab has answered the question.
     onSettled: refresh,
@@ -85,7 +85,7 @@ export function QueuePage() {
         <EmptyState
           icon={Inbox}
           title="Nothing waiting"
-          description="New questions from callers land here."
+          description="What your agent passes on appears here."
           action={
             <Button
               variant="outline"
@@ -142,7 +142,7 @@ export function QueuePage() {
               to={`/calls/${current.callId}`}
               className="text-primary hover:underline"
             >
-              Hear the call
+              Open the call
             </Link>
           </>
         )}
@@ -159,7 +159,7 @@ export function QueuePage() {
         <Textarea
           id="answer"
           value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
+          onChange={(e) => setAnswers({ ...answers, [current.id]: e.target.value })}
           className="mt-2 min-h-28 resize-none"
         />
         <div className="mt-3.5 flex items-center gap-3">

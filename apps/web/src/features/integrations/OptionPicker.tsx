@@ -70,7 +70,7 @@ export function OptionPicker({ id, label, options, value, onChange }: OptionPick
           {selected?.name ??
             (options.length
               ? `Choose a ${label.toLowerCase()}`
-              : 'Add the API key first')}
+              : `No ${label.toLowerCase()}s available`)}
         </ComboboxTrigger>
         <ComboboxContent placeholder={`Search ${label.toLowerCase()}s`}>
           {(option: Option) => (

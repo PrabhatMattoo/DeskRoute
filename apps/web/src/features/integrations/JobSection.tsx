@@ -64,9 +64,9 @@ interface JobSectionProps {
   state: JobState
   /** Whose page this is. */
   provider: string
-  /** Who does the job today, and who gets it when it is turned off. */
-  doneBy: string
-  fallsBackTo: string
+  /** Who does the job today, and who gets it when it is turned off. Null is nobody. */
+  doneBy: string | null
+  fallsBackTo: string | null
   isLocked: boolean
   onChange: (draft: Draft) => void
 }
@@ -85,12 +85,16 @@ export function JobSection({
   const explain = isSaved
     ? isOn
       ? isLocked
-        ? 'To stop, choose another provider for it'
+        ? `To stop, choose another provider for ${name.toLowerCase()}`
         : undefined
-      : `Goes back to ${fallsBackTo}`
-    : isOn
-      ? `Replaces ${doneBy}`
-      : `Done by ${doneBy} now`
+      : fallsBackTo
+        ? `Goes back to ${fallsBackTo}`
+        : "Your agent can't answer calls without a provider"
+    : !doneBy
+      ? 'No provider is chosen yet'
+      : isOn
+        ? `Replaces ${doneBy}`
+        : `Done by ${doneBy} now`
 
   return (
     <Section title={name}>
@@ -106,11 +110,7 @@ export function JobSection({
         <Row
           title="Model"
           htmlFor={`${job}-model`}
-          description={
-            mishears
-              ? "Can't learn your business's names, so may mishear them"
-              : undefined
-          }
+          description={mishears ? "May mishear your business's names" : undefined}
         >
           {options.isPending ? (
             <Skeleton className="h-8 w-field-lg max-w-full" />

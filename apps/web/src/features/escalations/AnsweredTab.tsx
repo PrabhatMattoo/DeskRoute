@@ -53,10 +53,12 @@ export function AnsweredTab() {
         <EmptyState
           icon={BookOpen}
           title="No answers yet"
-          description="Answer a waiting question, and your agent uses it on every later call."
+          description="Answer a waiting question. Your agent uses the answer on every later call."
         />
       ) : items.length === 0 ? (
-        <p className="py-2 text-muted-foreground">Nothing matches that.</p>
+        <p className="py-2 text-muted-foreground">
+          No matching answers. Clear the search.
+        </p>
       ) : (
         <div>
           <div className="flex justify-between gap-5 px-2.5 pb-1.5 text-muted-foreground">

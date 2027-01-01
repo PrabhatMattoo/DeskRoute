@@ -32,6 +32,6 @@ export const appointmentStatusConfig: Record<AppointmentStatus, StatusEntry> = {
 
 /** What stands in for a summary there isn't. */
 export function withoutSummary(outcome: CallOutcome | null): string {
-  if (!outcome) return 'Still running'
-  return outcome === 'abandoned' ? 'Hung up during the greeting' : 'No summary'
+  if (!outcome) return 'In progress'
+  return outcome === 'abandoned' ? 'The caller said nothing' : 'No summary'
 }

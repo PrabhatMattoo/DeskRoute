@@ -32,7 +32,7 @@ export const serviceUpdateSchema = serviceDraftSchema.partial();
 export const updateSettingsSchema = z.object({
   business: z
     .object({
-      name: shortText.optional(),
+      name: shortText.trim().min(1, "Give the business a name.").optional(),
       industry: shortText.optional(),
       timezone: ianaTimezone.optional(),
       description: longText.optional(),
@@ -65,7 +65,7 @@ const writtenPhoneNumber = shortText.transform((written, ctx) => {
   if (parsed?.isValid()) return parsed.number;
   ctx.addIssue({
     code: "custom",
-    message: "Write the whole number with its country code, such as +1 503 555 0142.",
+    message: "Enter the number with its country code, such as +1 503 555 0142.",
   });
   return z.NEVER;
 });
@@ -76,7 +76,7 @@ const writtenAddresses = longText
   .pipe(
     z.array(
       z.union([z.ipv4(), z.cidrv4(), z.ipv6(), z.cidrv6()], {
-        error: "Write each address in numbers, such as 54.172.60.0/30.",
+        error: "Enter each address as numbers, such as 54.172.60.0/30.",
       }),
     ),
   );
@@ -89,11 +89,12 @@ export const phoneNumberSchema = z
   })
   .refine(({ number, forwardedFrom }) => number !== forwardedFrom, {
     path: ["forwardedFrom"],
-    message: "That's the number your agent answers. Give the one customers call today.",
+    message:
+      "That's the number your agent answers. Enter the number customers call today, or leave the field blank.",
   })
   .refine(({ allowedAddresses }) => isOnLiveKitCloud || allowedAddresses?.length, {
     path: ["allowedAddresses"],
-    message: "Give the addresses your phone provider calls from.",
+    message: "Enter the addresses your phone provider calls from.",
   });
 
 export const calendarSelectSchema = z.object({
@@ -105,9 +106,12 @@ export const calendarSelectSchema = z.object({
 const providerKey = z
   .string()
   .trim()
-  .min(1, "Paste the key first.")
-  .max(1_000, "That's too long to be a key. Copy it again.")
-  .regex(/^[\x21-\x7e]*$/, "A key has no spaces or symbols like that. Copy it again.");
+  .min(1, "Enter the API key.")
+  .max(1_000, "An API key has at most 1,000 characters. Copy the key again.")
+  .regex(
+    /^[\x21-\x7e]*$/,
+    "The key has a space or a character that keys don't use. Copy the key again.",
+  );
 
 const aiProvider = z.enum(aiProviderEnum.enumValues);
 
