@@ -1,5 +1,5 @@
 # One image for the API with its dashboard, the agent and the migrations. compose.yaml says which one a container runs.
-FROM node:24.24.0-slim AS source
+FROM node:26.15.1-slim AS source
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/var/cache/pnpm \
 COPY apps apps
 RUN pnpm build
 
-FROM node:24.24.0-slim
+FROM node:26.15.1-slim
 LABEL org.opencontainers.image.source=https://github.com/PrabhatMattoo/DeskRoute
 # LiveKit's native code reads the system's certificates, which this base leaves out.
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
