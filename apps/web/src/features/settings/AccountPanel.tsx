@@ -6,6 +6,7 @@ import { authClient } from '@/lib/auth-client'
 import { sessionQuery } from '@/lib/queries'
 import { Section, Row } from '@/components/ui/settings-list'
 import { SaveBar } from '@/components/ui/save-bar'
+import { PasswordSection } from './PasswordSection'
 import { SettingsPage } from './SettingsPage'
 
 export function AccountPanel() {
@@ -45,6 +46,8 @@ export function AccountPanel() {
           />
         </Row>
       </Section>
+
+      <PasswordSection />
 
       <SaveBar
         changes={name.trim() && name !== saved ? ['name'] : []}

@@ -152,7 +152,7 @@ services:
   sip:
     <<: *always
     image: livekit/sip:v1.30.0
-    profiles: [livekit]
+    profiles: [phone]
     depends_on: [livekit]
     environment:
       # Errors alone, since it writes callers' numbers in every other line.

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { authClient } from '@/lib/auth-client'
 import type { SignInOptions } from '@/lib/api-types'
-import { authMessage, TOO_MANY_TRIES } from '@/lib/auth-messages'
+import { formMessage } from '@/lib/auth-messages'
 
 function Field({
   id,
@@ -72,7 +72,7 @@ export function SignInPage() {
     },
     onSuccess: async (error) => {
       if (error) {
-        setMessage(error.status === 429 ? TOO_MANY_TRIES : authMessage(error.code))
+        setMessage(formMessage(error))
         return
       }
       queryClient.clear()

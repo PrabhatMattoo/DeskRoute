@@ -36,9 +36,22 @@ describe("preparing .env", () => {
       DATABASE_PASSWORD: SECRET,
       LIVEKIT_API_KEY: SECRET,
       LIVEKIT_API_SECRET: SECRET,
-      COMPOSE_PROFILES: "database,livekit,recording",
+      COMPOSE_PROFILES: "database,livekit,phone,recording",
     });
     expect(prepared.BETTER_AUTH_SECRET).not.toBe(prepared.AGENT_API_KEY);
+  });
+
+  /** The file it adds is what keeps the dashboard from everybody else on the network. */
+  it("keeps DeskRoute to your own computer, until it gets a domain", () => {
+    const local = prepareEnv('PUBLIC_URL="http://localhost:9797"\n');
+    expect(parseEnv(local)).toMatchObject({
+      COMPOSE_FILE: "compose.yaml:compose.local.yaml",
+      LOCAL_PORT: "9797",
+      COMPOSE_PROFILES: "database,livekit",
+    });
+
+    const moved = local.replace("http://localhost:9797", "https://desk.example.com");
+    expect(parseEnv(prepareEnv(moved))).not.toHaveProperty("COMPOSE_FILE");
   });
 
   /** A changed secret signs the owner out and makes the saved Google access unreadable. */

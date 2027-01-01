@@ -29,6 +29,12 @@ write_setting() {
   mv "$written" "$file"
 }
 
+remove_setting() {
+  kept=$(mktemp "$file.XXXXXX")
+  grep -Ev "$(line_of "$1")" "$file" > "$kept" || true
+  mv "$kept" "$file"
+}
+
 # One already set is never changed, since saved data can only be read with it.
 fill_secret() {
   if is_set "$1"; then return; fi
@@ -42,6 +48,17 @@ fill_secret BETTER_AUTH_SECRET
 fill_secret AGENT_API_KEY
 fill_secret DATABASE_PASSWORD
 
+# On your own computer DeskRoute opens to that computer alone, and no phone provider can reach it.
+port=$(sed -En "s/$(line_of PUBLIC_URL)[[:space:]]*[\"']?http:\/\/localhost:([0-9]+).*/\2/p" "$file")
+if [ -n "$port" ]; then
+  write_setting COMPOSE_FILE compose.yaml:compose.local.yaml
+  write_setting LOCAL_PORT "$port"
+else
+  # A blank COMPOSE_FILE stops Docker Compose, so the line goes.
+  remove_setting COMPOSE_FILE
+  remove_setting LOCAL_PORT
+fi
+
 # The parts of Compose this install needs, worked out each time so that nobody has to name them.
 profiles=
 if ! is_set DATABASE_URL; then profiles=database; fi
@@ -49,6 +66,7 @@ if ! is_set LIVEKIT_URL; then
   fill_secret LIVEKIT_API_KEY
   fill_secret LIVEKIT_API_SECRET
   profiles=$profiles,livekit
+  if [ -z "$port" ]; then profiles=$profiles,phone; fi
   if is_set S3_ENDPOINT; then profiles=$profiles,recording; fi
 fi
 write_setting COMPOSE_PROFILES "${profiles#,}"

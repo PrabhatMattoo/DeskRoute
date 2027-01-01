@@ -2,6 +2,7 @@
 *
 !apps
 !compose.yaml
+!compose.local.yaml
 !.env.example
 !package.json
 !pnpm-lock.yaml

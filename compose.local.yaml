@@ -1,0 +1,12 @@
+# What changes on your own computer. prepare-env.sh adds it to compose.yaml when PUBLIC_URL is http://localhost:<port>.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${LOCAL_PORT}:${LOCAL_PORT}"
+
+  livekit:
+    # A browser on this computer can't reach the address that LiveKit would look up.
+    command: --node-ip 127.0.0.1 --rtc.use_external_ip=false
+    ports: !override
+      - "127.0.0.1:7881:7881"
+      - "127.0.0.1:7882:7882/udp"

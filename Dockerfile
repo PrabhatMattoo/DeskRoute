@@ -28,5 +28,7 @@ COPY apps/api apps/api
 COPY apps/voice apps/voice
 COPY --from=dashboard /app/apps/web/dist apps/web/dist
 # What install.sh puts on the server, so that these always belong to this version.
-COPY compose.yaml .env.example scripts/prepare-env.sh ./
+COPY compose.yaml compose.local.yaml .env.example scripts/prepare-env.sh ./
+# The command an owner runs who can't sign in any more.
+RUN ln -s /app/apps/api/src/reset-password.ts /usr/local/bin/reset-password
 USER node
