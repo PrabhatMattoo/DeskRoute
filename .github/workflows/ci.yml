@@ -1,0 +1,184 @@
+# Every push runs the checks. One that moves the version in package.json also publishes that version once they pass.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: $/.github/actions/setup
+      - name: Check formatting
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint --format github
+      - name: Check the shell scripts
+        run: shellcheck install.sh scripts/*.sh
+      - name: Check the workflows
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
+        with:
+          advanced-security: false
+          annotations: true
+
+  types:
+    name: Types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: $/.github/actions/setup
+      - name: Typecheck
+        run: pnpm typecheck
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: $/.github/actions/setup
+      - name: Start Postgres
+        run: pnpm db:up
+      - name: Test
+        run: pnpm test
+
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: $/.github/actions/setup
+      # Without its migration, a change to the schema breaks every install that updates.
+      - name: Check the migrations against the schema
+        run: |
+          pnpm --filter api exec drizzle-kit check
+          pnpm db:generate
+          if [ -n "$(git status --porcelain apps/api/drizzle)" ]; then
+            echo "schema.ts changed without a migration. Run pnpm db:generate and commit the result." >&2
+            exit 1
+          fi
+
+  image:
+    name: Image builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build .
+
+  version:
+    name: Find a new version
+    needs: [lint, types, tests, migrations, image]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      unreleased: ${{ steps.compare.outputs.unreleased }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare package.json with the releases
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq --raw-output .version package.json)
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if ! echo "$released" | grep --quiet --line-regexp --fixed-strings "v$version"; then
+            echo "unreleased=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish-image:
+    name: Publish the image
+    needs: version
+    if: needs.version.outputs.unreleased
+    permissions:
+      contents: read
+      id-token: write # signs the record of how the image was built
+      packages: write # pushes the image to GitHub's registry
+    uses: docker/github-builder/.github/workflows/build.yml@d05aa2abdc70e01efba93e917b2f135d31e5151e # v1.22.0
+    with:
+      output: image
+      push: true
+      platforms: linux/amd64,linux/arm64
+      sbom: true
+      meta-images: ghcr.io/prabhatmattoo/deskroute
+      meta-tags: |
+        type=raw,value=${{ needs.version.outputs.unreleased }}
+        type=raw,value=latest
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+  # Last, since the install command takes install.sh from the newest release, and that script needs the image.
+  publish-release:
+    name: Publish the release
+    needs: [version, publish-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # creates the release and its tag
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the release with the install script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.unreleased }}
+        run: |
+          sed -i "s/^DESKROUTE_VERSION=.*/DESKROUTE_VERSION=$VERSION/" install.sh
+          gh release create "v$VERSION" install.sh \
+            --target "$GITHUB_SHA" \
+            --title "DeskRoute $VERSION" \
+            --notes "To install or update, run the command in the [self-hosting guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/SELFHOST.md)."

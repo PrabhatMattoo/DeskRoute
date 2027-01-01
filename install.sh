@@ -3,6 +3,8 @@
 set -eu
 
 IMAGE=ghcr.io/prabhatmattoo/deskroute
+# A release names itself here, so the script, the image and the files in it are one version.
+DESKROUTE_VERSION=latest
 SOURCE=https://github.com/PrabhatMattoo/DeskRoute
 PORT=9797
 
@@ -45,6 +47,7 @@ install_docker() {
   if [ "$SYSTEM" = Darwin ]; then
     fail "Docker isn't installed. Install Docker Desktop and run the command again: https://docs.docker.com/desktop/setup/install/mac-install/"
   fi
+  # shellcheck disable=SC1091 # It is on the machine that gets installed.
   . /etc/os-release
   case $ID in
     ubuntu | debian) ;;
@@ -79,10 +82,9 @@ EOF
 # The files come out of the image, so they always belong to the version that runs.
 download() {
   say "Downloading DeskRoute"
-  version=$(value_of DESKROUTE_VERSION)
-  docker pull --quiet "$IMAGE:${version:-latest}" > /dev/null ||
+  docker pull --quiet "$IMAGE:$DESKROUTE_VERSION" > /dev/null ||
     fail "DeskRoute couldn't be downloaded. Check the internet connection and run the command again."
-  container=$(docker create "$IMAGE:${version:-latest}")
+  container=$(docker create "$IMAGE:$DESKROUTE_VERSION")
   for file in compose.yaml compose.local.yaml .env.example prepare-env.sh; do
     docker cp --quiet "$container:/app/$file" "$file"
   done
@@ -119,12 +121,12 @@ ask_address() {
 
 ask_livekit() {
   case $PUBLIC_URL in
-    http://localhost:*) here="This computer, without an account. You talk to your agent in the browser, and phone calls don't work." ;;
+    http://localhost:*) here="This computer, without an account. You talk to your agent in the browser. Phone calls don't arrive, because a home router blocks them." ;;
     *) here="This server, without an account" ;;
   esac
   say "LiveKit carries the calls. Select where LiveKit will run:
   1. $here
-  2. LiveKit Cloud, with your LiveKit account"
+  2. LiveKit Cloud, with your LiveKit account. Phone calls work on a server and on a computer at home."
   ask_for "1 or 2:" "[12]" "Enter 1 or 2."
   if [ "$answer" = 1 ]; then return; fi
   say "Copy these values from your project's settings at https://cloud.livekit.io"
@@ -146,9 +148,9 @@ make_settings() {
   ask_livekit
   cp .env.example .env.new
   # Given to this one command, since Docker Compose would take an exported one over the file.
-  PUBLIC_URL=$PUBLIC_URL LIVEKIT_URL=$LIVEKIT_URL LIVEKIT_SIP_URI=$LIVEKIT_SIP_URI \
+  DESKROUTE_VERSION=$DESKROUTE_VERSION PUBLIC_URL=$PUBLIC_URL LIVEKIT_URL=$LIVEKIT_URL LIVEKIT_SIP_URI=$LIVEKIT_SIP_URI \
     LIVEKIT_API_KEY=$LIVEKIT_API_KEY LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET \
-    sh prepare-env.sh .env.new PUBLIC_URL LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_SIP_URI > /dev/null
+    sh prepare-env.sh .env.new DESKROUTE_VERSION PUBLIC_URL LIVEKIT_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_SIP_URI > /dev/null
   mv .env.new .env
 }
 
@@ -226,9 +228,13 @@ main() {
   chmod 700 "$FOLDER"
   cd "$FOLDER"
   download
-  if [ -f .env ]; then sh prepare-env.sh > /dev/null; else make_settings; fi
+  if [ -f .env ]; then
+    DESKROUTE_VERSION=$DESKROUTE_VERSION sh prepare-env.sh .env DESKROUTE_VERSION > /dev/null
+  else
+    make_settings
+  fi
   start
-  docker image prune --force --filter "label=org.opencontainers.image.source=$SOURCE" > /dev/null
+  docker image prune --all --force --filter "label=org.opencontainers.image.source=$SOURCE" > /dev/null
   say_where
 }
 
