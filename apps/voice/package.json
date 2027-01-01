@@ -16,7 +16,7 @@
     "@livekit/agents-plugin-openai": "1.12.1",
     "@livekit/noise-cancellation-node": "0.3.1",
     "@livekit/rtc-node": "1.2.4",
-    "hono": "4.13.28",
+    "hono": "5.0.5",
     "libphonenumber-js": "1.13.19",
     "pino": "10.4.0",
     "temporal-polyfill": "1.0.9",
