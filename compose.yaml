@@ -109,7 +109,7 @@ services:
 
   postgres:
     <<: *always
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     profiles: [database]
     environment:
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
